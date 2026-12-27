@@ -48,7 +48,7 @@ system does not meet, or exposing who reported a crime.
       notifications, analytics, evidence, live events
 - [x] **3. Web foundation and MVP:** upgrades, design system, auth, dashboard,
       feed, detail, report, landing page
-- [ ] **4. Web expansion:** map, notifications, community feedback,
+- [x] **4. Web expansion:** map, notifications, community feedback,
       analytics, admin review, settings
 - [ ] **5. Later, needs decisions or accounts:** production email, object storage,
       deployment, LLM-assisted triage, SMS/USSD/WhatsApp intake, push alerts

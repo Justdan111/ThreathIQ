@@ -1,14 +1,17 @@
 "use client";
 
-import { MapPin } from "lucide-react";
+import { MapPin, Trash2 } from "lucide-react";
 import Link from "next/link";
-import { use } from "react";
-import { Meter, Notice, Panel, QueryState } from "@/components/common";
+import { use, useRef } from "react";
+import { Field, Meter, Notice, Panel, QueryState, Textarea } from "@/components/common";
+import { FeedbackButtons } from "@/components/feedback-buttons";
 import { LazyMap } from "@/components/map-lazy";
+import { ReviewActions } from "@/components/review-actions";
 import { SeverityBadge, StatusBadge } from "@/components/severity";
-import type { Incident, User } from "@/lib/api";
+import { Button } from "@/components/ui/button";
+import { api, type Incident, type User } from "@/lib/api";
 import { categoryLabel, fullDate, plural, timeAgo } from "@/lib/labels";
-import { useIncident, useMe } from "@/lib/queries";
+import { useAction, useComments, useIncident, useMe } from "@/lib/queries";
 
 export default function IncidentPage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params);
@@ -47,6 +50,7 @@ function Detail({ incident: i, me }: { incident: Incident; me: User }) {
             ))}
           </ul>
         )}
+        <Comments id={i.id} me={me} />
       </article>
 
       <aside className="space-y-4 lg:sticky lg:top-20">
@@ -54,7 +58,9 @@ function Detail({ incident: i, me }: { incident: Incident; me: User }) {
           <div className="mb-2 flex items-baseline justify-between"><span className="text-3xl font-bold tracking-tight">{i.confidence}%</span><span className="text-sm text-muted-foreground">{plural(i.confirmations, "confirmation")}{i.flags > 0 && `, ${plural(i.flags, "doubt")}`}</span></div>
           <Meter value={i.confidence} label="Support for this report" />
           <p className="mt-3 text-sm text-muted-foreground">Based on detail, location, photos, confirmations and the reporter&apos;s record. It isn&apos;t proof.</p>
+          <FeedbackButtons incident={i} className="mt-4 grid gap-2" />
         </Panel>
+        {admin && <Panel title="Review"><ReviewActions incident={i} /></Panel>}
         <Panel title="Where">
           <p className="flex gap-2"><MapPin className="mt-0.5 size-4.5 shrink-0 text-muted-foreground" aria-hidden />{i.location}</p>
           {i.lat !== null && i.lng !== null && <Spot lat={i.lat} lng={i.lng} place={i.location} />}
@@ -66,4 +72,35 @@ function Detail({ incident: i, me }: { incident: Incident; me: User }) {
 
 function Spot({ lat, lng, place }: { lat: number; lng: number; place: string }) {
   return <LazyMap label={`Map showing ${place}`} pin={{ lat, lng }} className="mt-4 h-48 rounded-xl" />;
+}
+
+function Comments({ id, me }: { id: string; me: User }) {
+  const query = useComments(id);
+  const form = useRef<HTMLFormElement>(null);
+  const add = useAction((body: string) => api(`/incidents/${id}/comments`, { method: "POST", body: { body } }), ["comments", "incidents"]);
+  const remove = useAction((c: string) => api(`/comments/${c}`, { method: "DELETE" }), ["comments", "incidents"], "Comment deleted");
+  return (
+    <section id="comments" className="scroll-mt-20">
+      <h2 className="type-heading mb-4">Comments</h2>
+      <QueryState query={query} rows={2}>
+        <ul className="space-y-4">
+          {query.data?.map((c) => (
+            <li key={c.id} className="flex gap-3">
+              <div className="min-w-0 flex-1">
+                <p className="text-sm"><strong>{c.author.name}</strong> <span className="text-muted-foreground">{c.author.role === "admin" && "Admin, "}{timeAgo(c.createdAt)}</span></p>
+                <p className="mt-0.5 whitespace-pre-wrap break-words">{c.body}</p>
+              </div>
+              {(c.mine || me.role === "admin") && <Button variant="ghost" size="icon" aria-label={`Delete comment by ${c.author.name}`} disabled={remove.isPending} onClick={() => remove.mutate(c.id)}><Trash2 /></Button>}
+            </li>
+          ))}
+        </ul>
+      </QueryState>
+      {me.emailVerified && (
+        <form ref={form} method="post" className="mt-5 space-y-3" onSubmit={(e) => { e.preventDefault(); add.mutate(String(new FormData(e.currentTarget).get("body")), { onSuccess: () => form.current?.reset() }); }}>
+          <Field label="Add what you know" hint="Your name is shown with your comment, even on an anonymous report.">{(p) => <Textarea {...p} name="body" required maxLength={1000} rows={3} />}</Field>
+          <Button type="submit" disabled={add.isPending}>Post comment</Button>
+        </form>
+      )}
+    </section>
+  );
 }
