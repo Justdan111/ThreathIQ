@@ -56,6 +56,24 @@ system does not meet, or exposing who reported a crime.
 - [ ] **7. Later, needs decisions or accounts:** production email, object storage,
       deployment, LLM-assisted triage, SMS/USSD/WhatsApp intake, push alerts
 
+## Recommended next, in order
+
+1. **Blur public locations.** Show other people an approximate spot, so a pin
+   can't point to an anonymous reporter's home. Admins keep the exact one.
+2. **A written retention rule.** Delete old photos, exact pins and reporter links
+   after a set period; what isn't kept can't leak.
+3. **Data protection review** under the Nigeria Data Protection Act with a local
+   professional, before real reports are collected.
+4. **Agreements with agencies.** Ask the police and state emergency agencies for a
+   contact who can confirm alerts, or a feed.
+5. **WhatsApp or SMS reporting and push alerts,** for people who won't open an app.
+6. **Hausa, Yoruba, Igbo and Pidgin.** NiMet already publishes warnings in Hausa.
+7. **Browser tests** for sign-in, reporting and review.
+
+Left out on purpose: the Federal Fire Service feed (hacked and full of casino spam
+in December 2026) and ReliefWeb (asks robots not to read its feeds; its API needs
+an approved app name).
+
 ## Design rules (from the apple-design skill)
 
 - Feedback on press, not release. Springs with no bounce unless a flick caused it.
