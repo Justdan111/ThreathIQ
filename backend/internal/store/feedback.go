@@ -8,21 +8,24 @@ import (
 )
 
 // lock reads an incident for update, applying the viewer's visibility.
-func lock(ctx context.Context, tx pgx.Tx, viewer User, id string) (status string, reporter *string, err error) {
-	err = tx.QueryRow(ctx, `SELECT status, reported_by FROM incidents i WHERE id=$2 AND $1::text IS NOT NULL AND `+visible(viewer)+` FOR UPDATE`,
-		viewer.ID, id).Scan(&status, &reporter)
-	return status, reporter, notFound(err)
+func lock(ctx context.Context, tx pgx.Tx, viewer User, id string) (status string, reporter *string, redacted bool, err error) {
+	err = tx.QueryRow(ctx, `SELECT status, reported_by, redacted_at IS NOT NULL FROM incidents i WHERE id=$2 AND $1::text IS NOT NULL AND `+visible(viewer)+` FOR UPDATE`,
+		viewer.ID, id).Scan(&status, &reporter, &redacted)
+	return status, reporter, redacted, notFound(err)
 }
 
 // Vote sets, changes or (with an empty vote) withdraws the viewer's vote.
 func (s *Store) Vote(ctx context.Context, viewer User, id, vote string) error {
 	return s.tx(ctx, func(tx pgx.Tx) error {
-		status, reporter, err := lock(ctx, tx, viewer, id)
+		status, reporter, redacted, err := lock(ctx, tx, viewer, id)
 		if err != nil {
 			return err
 		}
 		if reporter != nil && *reporter == viewer.ID {
 			return ErrOwnReport
+		}
+		if redacted {
+			return ErrTooOld // we may no longer know whose report it is
 		}
 		if status != "pending" && status != "verified" {
 			return ErrState
@@ -65,7 +68,7 @@ func (s *Store) Comments(ctx context.Context, viewer User, id string) ([]Comment
 func (s *Store) AddComment(ctx context.Context, viewer User, id, body string) ([]string, error) {
 	var told []string
 	err := s.tx(ctx, func(tx pgx.Tx) error {
-		_, reporter, err := lock(ctx, tx, viewer, id)
+		_, reporter, _, err := lock(ctx, tx, viewer, id)
 		if err != nil {
 			return err
 		}

@@ -103,9 +103,28 @@ func TestOldReportsLoseSensitiveDetails(t *testing.T) {
 	if i := e.incident(lee, recent.ID); i.DetailsRemoved || *i.Lat != exactLat || len(i.Evidence) != 1 {
 		t.Errorf("a recent report was changed: %+v", i)
 	}
-	confidence := got.Confidence
-	e.want(e.call("PUT", "/incidents/"+old.ID+"/vote", lee, map[string]string{"vote": "confirm"}), 200, "")
-	if c := e.incident(lee, old.ID).Confidence; c != confidence {
-		t.Errorf("a new vote rescored a report whose evidence is gone: %d to %d", confidence, c)
+	e.want(e.call("PUT", "/incidents/"+old.ID+"/vote", lee, map[string]string{"vote": "confirm"}), 409, "TOO_OLD")
+}
+
+func TestOwnOldReportCannotBeVerified(t *testing.T) {
+	e := setup(t)
+	ctx := context.Background()
+	lee := e.user("lee", "admin")
+	// The corners of the map once broke clean-up for every report.
+	own := e.report(lee, map[string]any{"lat": 90, "lng": 180})
+	other := e.report(lee, map[string]any{"lat": -90, "lng": -180})
+	if _, err := e.pool.Exec(ctx, `UPDATE incidents SET created_at=now()-interval '91 days'`); err != nil {
+		t.Fatal(err)
 	}
+	if n, err := retention.Clean(ctx, store.New(e.pool), e.cfg.UploadDir); n != 2 || err != nil {
+		t.Fatalf("cleaned %d, %v", n, err)
+	}
+	for _, id := range []string{own.ID, other.ID} {
+		if i := e.incident(lee, id); i.Mine || !validPoint(*i.Lat, *i.Lng) {
+			t.Errorf("%+v", i)
+		}
+	}
+	e.want(e.call("POST", "/incidents/"+own.ID+"/review", lee, map[string]string{"status": "verified"}), 409, "TOO_OLD")
+	e.want(e.call("PUT", "/incidents/"+own.ID+"/vote", lee, map[string]string{"vote": "confirm"}), 409, "TOO_OLD")
+	e.want(e.call("POST", "/incidents/"+own.ID+"/review", lee, map[string]string{"status": "rejected", "note": "Too old to check."}), 200, "")
 }

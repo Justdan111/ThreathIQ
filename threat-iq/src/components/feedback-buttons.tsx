@@ -9,7 +9,7 @@ import { useMe, useVote } from "@/lib/queries";
 export function FeedbackButtons({ incident: i, className }: { incident: Incident; className?: string }) {
   const vote = useVote(i.id);
   const me = useMe().data;
-  if (i.mine || (i.status !== "pending" && i.status !== "verified")) return null;
+  if (i.mine || i.detailsRemoved || (i.status !== "pending" && i.status !== "verified")) return null;
   const disabled = vote.isPending || !me?.emailVerified;
   return (
     <div className={className}>

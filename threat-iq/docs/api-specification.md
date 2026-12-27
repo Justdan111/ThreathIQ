@@ -61,7 +61,8 @@ stand-in within about 1.5 km and `approximate: true`, and searches, alerts and t
 map use the same stand-in.
 
 After 90 days a report loses its photos, its exact position and the link to an
-anonymous reporter, and `detailsRemoved` is `true`.
+anonymous reporter, and `detailsRemoved` is `true`. It can then be rejected or
+resolved, but not verified or voted on (`409 TOO_OLD`).
 
 `confidence` (5 to 95) comes from fixed rules, not AI: detail, a pin, photos,
 confirmations, flags and the reporter's record. See `backend/internal/score`.

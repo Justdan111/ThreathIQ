@@ -2,6 +2,8 @@ package store
 
 import (
 	"context"
+	"errors"
+	"fmt"
 
 	"github.com/jackc/pgx/v5"
 )
@@ -19,24 +21,38 @@ func (s *Store) OldPhotos(ctx context.Context, days int) ([]string, error) {
 // Redact forgets the photos whose files are gone. Then, on old reports with no
 // photos left, it drops the exact position and the link to an anonymous reporter.
 // Notifications go too, because "your report was verified" is also such a link.
+// Each report is handled alone, so one that fails can't keep the others.
 func (s *Store) Redact(ctx context.Context, days int, photos []string) (int, error) {
-	var ids []string
-	err := s.tx(ctx, func(tx pgx.Tx) error {
-		if _, err := tx.Exec(ctx, `DELETE FROM evidence WHERE id=ANY($1)`, photos); err != nil {
+	if _, err := s.pool.Exec(ctx, `DELETE FROM evidence WHERE id=ANY($1)`, photos); err != nil {
+		return 0, err
+	}
+	rows, err := s.pool.Query(ctx, `SELECT id FROM incidents i WHERE redacted_at IS NULL
+		AND created_at < now() - make_interval(days => $1)
+		AND NOT EXISTS (SELECT 1 FROM evidence e WHERE e.incident_id=i.id)`, days)
+	if err != nil {
+		return 0, err
+	}
+	ids, err := pgx.CollectRows(rows, pgx.RowTo[string])
+	if err != nil {
+		return 0, err
+	}
+	done := 0
+	var errs []error
+	for _, id := range ids {
+		err := s.tx(ctx, func(tx pgx.Tx) error {
+			_, err := tx.Exec(ctx, `UPDATE incidents SET lat=public_lat, lng=public_lng, redacted_at=now(),
+				reported_by=CASE WHEN anonymous THEN NULL ELSE reported_by END WHERE id=$1`, id)
+			if err != nil {
+				return err
+			}
+			_, err = tx.Exec(ctx, `DELETE FROM notifications WHERE incident_id=$1`, id)
 			return err
-		}
-		rows, err := tx.Query(ctx, `UPDATE incidents i SET lat=public_lat, lng=public_lng, redacted_at=now(),
-				reported_by=CASE WHEN anonymous THEN NULL ELSE reported_by END
-			WHERE redacted_at IS NULL AND created_at < now() - make_interval(days => $1)
-			  AND NOT EXISTS (SELECT 1 FROM evidence e WHERE e.incident_id=i.id) RETURNING id`, days)
+		})
 		if err != nil {
-			return err
+			errs = append(errs, fmt.Errorf("redact %s: %w", id, err))
+			continue
 		}
-		if ids, err = pgx.CollectRows(rows, pgx.RowTo[string]); err != nil {
-			return err
-		}
-		_, err = tx.Exec(ctx, `DELETE FROM notifications WHERE incident_id=ANY($1)`, ids)
-		return err
-	})
-	return len(ids), err
+		done++
+	}
+	return done, errors.Join(errs...)
 }
