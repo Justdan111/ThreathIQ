@@ -78,6 +78,16 @@ func requireVerifiedEmail(next http.Handler) http.Handler {
 	})
 }
 
+func requireAdmin(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if !viewer(r).Admin() {
+			fail(w, http.StatusForbidden, "FORBIDDEN", "Only admins can do this.")
+			return
+		}
+		next.ServeHTTP(w, r)
+	})
+}
+
 func (a *API) startSession(w http.ResponseWriter, u store.User, remember bool) (string, time.Time, error) {
 	ttl := 24 * time.Hour
 	if remember {
