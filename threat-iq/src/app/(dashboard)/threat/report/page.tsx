@@ -1,269 +1,126 @@
-'use client';
+"use client";
 
-import React from "react"
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { ImagePlus, X } from "lucide-react";
+import { useRouter } from "next/navigation";
+import { useEffect, useRef, useState } from "react";
+import { toast } from "sonner";
+import { Field, IncidentRow, NativeSelect, Notice, PageHeader, Panel, SubmitButton, Textarea } from "@/components/common";
+import { LocationPicker } from "@/components/location-picker";
+import type { Point } from "@/components/map-view";
+import { SeverityMark } from "@/components/severity";
+import { Input } from "@/components/ui/input";
+import { api, type Incident } from "@/lib/api";
+import { CATEGORIES, categoryLabel, severityHint, severityLabel } from "@/lib/labels";
+import { preparePhoto } from "@/lib/photos";
+import { useMe } from "@/lib/queries";
+import { useForm } from "@/lib/use-form";
 
-import { useState } from 'react';
-import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select';
-import { MapPin, Upload, Shield, CheckCircle } from 'lucide-react';
+type Photo = { blob: Blob; url: string };
 
-export default function ReportIncidentPage() {
-  const [formData, setFormData] = useState({
-    category: '',
-    location: '',
-    description: '',
-    severity: 'medium',
+export default function ReportPage() {
+  const router = useRouter();
+  const client = useQueryClient();
+  const me = useMe().data;
+  const [category, setCategory] = useState("");
+  const [pin, setPin] = useState<Point | null>(null);
+  const [photos, setPhotos] = useState<Photo[]>([]);
+  const held = useRef<Photo[]>([]);
+  useEffect(() => { held.current = photos; }, [photos]);
+  useEffect(() => () => held.current.forEach((p) => URL.revokeObjectURL(p.url)), []);
+
+  const similar = useQuery({
+    queryKey: ["incidents", "nearby", category, pin],
+    queryFn: () => api<Incident[]>(`/incidents/nearby?category=${category}&lat=${pin!.lat}&lng=${pin!.lng}`),
+    enabled: Boolean(category && pin),
   });
-  const [uploadedFiles, setUploadedFiles] = useState<string[]>([]);
 
-  const handleInputChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) => {
-    const { name, value } = e.target;
-    setFormData(prev => ({ ...prev, [name]: value }));
-  };
-
-  const handleSelectChange = (name: string, value: string) => {
-    setFormData(prev => ({ ...prev, [name]: value }));
-  };
-
-  const handleFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const files = e.target.files;
-    if (files) {
-      const fileNames = Array.from(files).map(f => f.name);
-      setUploadedFiles(prev => [...prev, ...fileNames]);
+  const addPhotos = async (files: FileList | null) => {
+    const room = 6 - photos.length;
+    const chosen = Array.from(files ?? []);
+    if (chosen.length > room) toast.error("You can add up to 6 photos.");
+    for (const file of chosen.slice(0, room)) {
+      try {
+        const blob = await preparePhoto(file);
+        setPhotos((p) => [...p, { blob, url: URL.createObjectURL(blob) }]);
+      } catch { toast.error(`${file.name} couldn't be read. Try a JPEG or PNG.`); }
     }
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
-    e.preventDefault();
-    console.log('Incident report submitted:', formData);
-  };
+  const form = useForm(async (d) => {
+    const body = new FormData();
+    body.set("report", JSON.stringify({ category: d.category, title: d.title, description: d.description, location: d.location, severity: d.severity, anonymous: d.anonymous === "on", lat: pin?.lat, lng: pin?.lng }));
+    photos.forEach((p, n) => body.append("evidence", p.blob, `photo-${n + 1}.jpg`));
+    const made = await api<Incident>("/incidents", { method: "POST", form: body });
+    await client.invalidateQueries({ queryKey: ["incidents"] });
+    toast.success("Incident reported");
+    router.push(`/threat/${made.id}`);
+  });
+  const f = form.fields;
 
-  const getSeverityColor = (severity: string) => {
-    const colors: { [key: string]: { bg: string; text: string; border: string } } = {
-      low: { bg: 'bg-cyan-500/10', text: 'text-cyan-400', border: 'border-cyan-500/30' },
-      medium: { bg: 'bg-yellow-500/10', text: 'text-yellow-400', border: 'border-yellow-500/30' },
-      high: { bg: 'bg-orange-500/10', text: 'text-orange-400', border: 'border-orange-500/30' },
-      critical: { bg: 'bg-red-500/10', text: 'text-red-400', border: 'border-red-500/30' },
-    };
-    return colors[severity] || colors.low;
-  };
-
+  if (me && !me.emailVerified) return <><PageHeader title="Report an incident" /><p className="text-muted-foreground">Verify your email first, using the link we sent you. It keeps false reports down.</p></>;
   return (
-    <div className="max-w-4xl space-y-6">
-      {/* Header */}
-      <div>
-        <h1 className="text-4xl font-bold text-foreground">Report an Incident</h1>
-        <p className="text-muted-foreground mt-2">Share what you observed. Your report helps protect your community and is verified by other members.</p>
-      </div>
-
-      {/* AI Validation Indicator */}
-      <div className="glass-card p-6 border-l-4 border-blue-500">
-        <div className="flex items-start gap-4">
-          <Shield className="w-6 h-6 text-primary shrink-0 mt-1" />
-          <div className="flex-1">
-            <h3 className="font-semibold text-foreground mb-1">AI VALIDATION CONFIDENCE</h3>
-            <div className="w-full bg-card rounded-full h-2 mb-2">
-              <div className="bg-linear-to-r from-blue-500 to-cyan-400 h-2 rounded-full" style={{ width: '72%' }}></div>
-            </div>
-            <p className="text-sm text-muted-foreground">72% VALID - High semantic detail helps accelerate verification.</p>
-          </div>
-        </div>
-      </div>
-
-      {/* Form */}
-      <form onSubmit={handleSubmit} className="space-y-6">
-        {/* Threat Category */}
-        <div className="glass-card p-6 space-y-4">
-          <h2 className="text-lg font-semibold text-foreground">Threat Information</h2>
-
-          <div>
-            <label className="block text-sm font-medium text-foreground mb-2">
-              Incident Type
-            </label>
-            <Select value={formData.category} onValueChange={(value) => handleSelectChange('category', value)}>
-              <SelectTrigger className="bg-card border-border text-foreground">
-                <SelectValue placeholder="Select incident type" />
-              </SelectTrigger>
-              <SelectContent className="bg-card border-border">
-                <SelectItem value="accident">Traffic Accident</SelectItem>
-                <SelectItem value="suspicious">Suspicious Activity</SelectItem>
-                <SelectItem value="assault">Assault/Violence</SelectItem>
-                <SelectItem value="theft">Theft/Crime</SelectItem>
-                <SelectItem value="hazard">Environmental Hazard</SelectItem>
-                <SelectItem value="closure">Road/Area Closure</SelectItem>
-                <SelectItem value="natural">Natural Disaster</SelectItem>
-                <SelectItem value="other">Other</SelectItem>
-              </SelectContent>
-            </Select>
-          </div>
-
-          {/* Severity Slider */}
-          <div>
-            <label className="block text-sm font-medium text-foreground mb-4">
-              Severity Level
-            </label>
-            <div className="space-y-4">
-              <div className="flex items-center gap-4">
-                <input
-                  type="range"
-                  min="1"
-                  max="4"
-                  value={['low', 'medium', 'high', 'critical'].indexOf(formData.severity) + 1}
-                  onChange={(e) => {
-                    const levels = ['low', 'medium', 'high', 'critical'];
-                    handleSelectChange('severity', levels[parseInt(e.target.value) - 1]);
-                  }}
-                  className="flex-1 h-2 bg-card rounded-lg appearance-none cursor-pointer accent-blue-500"
-                />
-                <div className={`px-4 py-2 rounded-lg font-semibold ${getSeverityColor(formData.severity).bg} ${getSeverityColor(formData.severity).text}`}>
-                  {formData.severity.toUpperCase()}
-                </div>
-              </div>
-              <div className="flex justify-between text-xs text-muted-foreground/70">
-                <span>Low</span>
-                <span>Moderate</span>
-                <span>High</span>
-                <span>Critical</span>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        {/* Location Section */}
-        <div className="glass-card p-6 space-y-4">
-          <h2 className="text-lg font-semibold text-foreground flex items-center gap-2">
-            <MapPin className="w-5 h-5" />
-            Incident Location
-          </h2>
-
-          <div>
-            <label className="block text-sm font-medium text-foreground mb-2">
-              Location or Affected Region
-            </label>
-            <Input
-              type="text"
-              name="location"
-              placeholder="e.g. Wuse Market, Abuja or Lekki Phase 1, Lagos"
-              value={formData.location}
-              onChange={handleInputChange}
-              className="bg-card border-border text-foreground placeholder:text-muted-foreground"
-            />
-          </div>
-
-          <div className="h-48 bg-linear-to-br from-card to-background rounded-lg border border-border flex items-center justify-center">
-            <div className="text-center">
-              <MapPin className="w-8 h-8 text-primary mx-auto mb-2" />
-              <p className="text-muted-foreground">Interactive map will load here</p>
-            </div>
-          </div>
-        </div>
-
-        {/* Description Section */}
-        <div className="glass-card p-6 space-y-4">
-          <h2 className="text-lg font-semibold text-foreground">Description of Incident</h2>
-
-          <div>
-            <label className="block text-sm font-medium text-foreground mb-2">
-              Detailed Description
-            </label>
-            <textarea
-              name="description"
-              placeholder="Describe the threat in detail. Mention specific targets, timestamps, and observed behaviors..."
-              value={formData.description}
-              onChange={handleInputChange}
-              rows={6}
-              className="w-full bg-card border border-border text-foreground placeholder:text-muted-foreground rounded-lg p-4 focus:outline-none focus:border-primary"
-            />
-            <p className="text-xs text-muted-foreground/70 mt-2">
-              AI Analysis: High semantic detail helps accelerate verification.
-            </p>
-          </div>
-        </div>
-
-        {/* Evidence Upload Section */}
-        <div className="glass-card p-6 space-y-4">
-          <h2 className="text-lg font-semibold text-foreground flex items-center gap-2">
-            <Upload className="w-5 h-5" />
-            Evidence Upload
-          </h2>
-
-          <div className="border-2 border-dashed border-border rounded-lg p-8 text-center hover:border-primary transition">
-            <div className="flex flex-col items-center">
-              <Upload className="w-12 h-12 text-muted-foreground/70 mb-4" />
-              <p className="text-foreground font-medium mb-2">Drag & drop evidence files</p>
-              <p className="text-muted-foreground text-sm mb-4">Supports logs, images, and telemetry data (max 50MB)</p>
-              <label>
-                <input
-                  type="file"
-                  multiple
-                  onChange={handleFileUpload}
-                  className="hidden"
-                  accept=".log,.txt,.jpg,.png,.pcap,.json"
-                />
-                <span className="px-4 py-2 rounded-lg bg-primary text-primary-foreground cursor-pointer hover:bg-primary/90 transition inline-block">
-                  Browse Files
-                </span>
-              </label>
-            </div>
-          </div>
-
-          {/* Uploaded Files */}
-          {uploadedFiles.length > 0 && (
-            <div className="space-y-2">
-              <p className="text-sm font-medium text-foreground">Uploaded Files</p>
-              {uploadedFiles.map((file, idx) => (
-                <div
-                  key={idx}
-                  className="flex items-center justify-between p-3 rounded-lg bg-card border border-border"
-                >
-                  <div className="flex items-center gap-2">
-                    <CheckCircle className="w-5 h-5 text-green-400" />
-                    <span className="text-sm text-foreground">{file}</span>
-                  </div>
-                  <button
-                    type="button"
-                    onClick={() => setUploadedFiles(prev => prev.filter((_, i) => i !== idx))}
-                    className="text-destructive hover:text-red-400 text-sm"
-                  >
-                    Remove
-                  </button>
-                </div>
+    <div className="mx-auto max-w-2xl">
+      <PageHeader title="Report an incident">If anyone is in danger, call 112 first.</PageHeader>
+      <form {...form.bind} noValidate className="space-y-6">
+        <Panel title="What happened" className="space-y-5">
+          <Field label="Type" error={f.category}>{(p) => (
+            <NativeSelect {...p} name="category" value={category} onChange={(e) => setCategory(e.target.value)} className="w-full"><option value="" disabled>Choose a type</option>{CATEGORIES.map((c) => <option key={c} value={c}>{categoryLabel[c]}</option>)}</NativeSelect>
+          )}</Field>
+          <Field label="Title" error={f.title}>{(p) => <Input {...p} name="title" maxLength={120} placeholder="Two-car crash blocking the junction" />}</Field>
+          <Field label="Details" error={f.description} hint="What you saw, when, and whether it's still going on. Leave out names of people you suspect.">{(p) => <Textarea {...p} name="description" rows={5} maxLength={5000} />}</Field>
+          <fieldset>
+            <legend className="mb-2 text-sm font-semibold">How serious is it?</legend>
+            <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+              {(["low", "medium", "high", "critical"] as const).map((s) => (
+                <label key={s} className="press flex cursor-pointer flex-col gap-1.5 rounded-xl border p-3 has-checked:border-primary has-checked:bg-primary/8 has-focus-visible:outline-2">
+                  <input type="radio" name="severity" value={s} defaultChecked={s === "medium"} className="sr-only" />
+                  <SeverityMark severity={s} className="size-6" /><span className="text-sm font-semibold">{severityLabel[s]}</span><span className="text-sm leading-snug text-muted-foreground">{severityHint[s]}</span>
+                </label>
               ))}
             </div>
-          )}
-        </div>
+          </fieldset>
+        </Panel>
 
-        {/* Security Notice */}
-        <div className="glass-card p-6 border-l-4 border-green-500 flex gap-4">
-          <Shield className="w-6 h-6 text-green-400 shrink-0 mt-1" />
-          <div>
-            <p className="font-semibold text-foreground mb-1">End-to-end encrypted</p>
-            <p className="text-sm text-muted-foreground">
-              Your report is encrypted and verified by AI. Verification node 0x7F2... verified.
-            </p>
-          </div>
-        </div>
+        <Panel title="Where" className="space-y-5">
+          <Field label="Place" error={f.location} hint="A street, junction or landmark people will know.">{(p) => <Input {...p} name="location" maxLength={200} placeholder="Wuse Market, Abuja" />}</Field>
+          <LocationPicker value={pin} onChange={setPin} />
+          <p className="text-sm text-muted-foreground">A pin is optional, but people nearby only get alerts for reports that have one. Everyone can see it, so mark the incident and not your home.</p>
+        </Panel>
 
-        {/* Buttons */}
-        <div className="flex gap-4">
-          <Button
-            type="button"
-            variant="outline"
-            className="flex-1 border-border text-foreground hover:bg-muted bg-transparent"
-          >
-            Save as Draft
-          </Button>
-          <Button className="flex-1 bg-primary hover:bg-primary/90 text-primary-foreground">
-            Submit Verified Report
-          </Button>
-        </div>
+        {!!similar.data?.length && (
+          <Panel title="Has this already been reported?">
+            <p className="text-sm text-muted-foreground">If it&apos;s one of these, confirming it helps more than a second report.</p>
+            <div className="-mx-3 mt-2">{similar.data.map((i) => <IncidentRow key={i.id} incident={i} />)}</div>
+          </Panel>
+        )}
+
+        <Panel title="Photos (optional)" className="space-y-3">
+          <p className="text-sm text-muted-foreground">Only take photos if it&apos;s safe. We remove the hidden location and device details.</p>
+          <ul className="grid grid-cols-3 gap-3 sm:grid-cols-4">
+            {photos.map((p, n) => (
+              <li key={p.url} className="relative">
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={p.url} alt={`Photo ${n + 1}`} className="aspect-square w-full rounded-xl object-cover" />
+                <button type="button" aria-label={`Remove photo ${n + 1}`} onClick={() => { URL.revokeObjectURL(p.url); setPhotos(photos.filter((x) => x !== p)); }} className="press absolute right-1.5 top-1.5 grid size-8 place-items-center rounded-full bg-black/70 text-white"><X className="size-4" /></button>
+              </li>
+            ))}
+            {photos.length < 6 && (
+              <li><label className="press grid aspect-square cursor-pointer place-items-center rounded-xl border-2 border-dashed border-input/60 text-muted-foreground hover:bg-muted has-focus-visible:outline-2">
+                <span className="flex flex-col items-center gap-1 text-sm font-semibold"><ImagePlus className="size-6" aria-hidden />Add</span>
+                <input type="file" accept="image/*" multiple className="sr-only" aria-label="Add photos" onChange={(e) => { void addPhotos(e.target.files); e.target.value = ""; }} />
+              </label></li>
+            )}
+          </ul>
+          {f.evidence && <p role="alert" className="text-sm text-destructive">{f.evidence}</p>}
+        </Panel>
+
+        <label className="flex cursor-pointer gap-3 rounded-2xl border bg-card p-5">
+          <input type="checkbox" name="anonymous" defaultChecked className="mt-0.5 size-5 shrink-0 accent-primary" />
+          <span><span className="block font-semibold">Keep my name off this report</span><span className="text-sm text-muted-foreground">Other people won&apos;t see who reported it. Admins who review reports still can.</span></span>
+        </label>
+        {form.message && <Notice tone="error">{form.message}</Notice>}
+        <SubmitButton pending={form.pending} className="w-full">Report incident</SubmitButton>
       </form>
     </div>
   );

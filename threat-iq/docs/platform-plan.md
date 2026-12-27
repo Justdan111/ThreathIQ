@@ -46,7 +46,7 @@ system does not meet, or exposing who reported a crime.
 - [x] **1. API core:** auth, incidents, dashboard, migrations, tests
 - [x] **2. API community:** confirm/flag, comments, moderation, alert areas,
       notifications, analytics, evidence, live events
-- [ ] **3. Web foundation and MVP:** upgrades, design system, auth, dashboard,
+- [x] **3. Web foundation and MVP:** upgrades, design system, auth, dashboard,
       feed, detail, report, landing page
 - [ ] **4. Web expansion:** map, notifications, community feedback,
       analytics, admin review, settings
