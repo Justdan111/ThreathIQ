@@ -19,6 +19,7 @@ import (
 	"github.com/Justdan111/ThreathIQ/backend/internal/feeds"
 	"github.com/Justdan111/ThreathIQ/backend/internal/live"
 	"github.com/Justdan111/ThreathIQ/backend/internal/mail"
+	"github.com/Justdan111/ThreathIQ/backend/internal/retention"
 	"github.com/Justdan111/ThreathIQ/backend/internal/store"
 )
 
@@ -106,6 +107,7 @@ func run() error {
 	if err != nil {
 		return err
 	}
+	go retention.Run(ctx, st, cfg.UploadDir)
 	if cfg.Feeds {
 		go feeds.Run(ctx, st, hub)
 	}

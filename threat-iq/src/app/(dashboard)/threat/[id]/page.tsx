@@ -11,7 +11,7 @@ import { ReviewActions } from "@/components/review-actions";
 import { SeverityBadge, StatusBadge } from "@/components/severity";
 import { Button } from "@/components/ui/button";
 import { api, isAdmin, type Incident, type User } from "@/lib/api";
-import { categoryLabel, fullDate, plural, timeAgo } from "@/lib/labels";
+import { categoryLabel, fullDate, plural, RETENTION_DAYS, timeAgo } from "@/lib/labels";
 import { useAction, useComments, useIncident, useMe } from "@/lib/queries";
 
 export default function IncidentPage({ params }: { params: Promise<{ id: string }> }) {
@@ -38,6 +38,7 @@ function Detail({ incident: i, me }: { incident: Incident; me: User }) {
           <p className="mt-2 text-muted-foreground">{categoryLabel[i.category]}, reported <time dateTime={i.createdAt} title={fullDate(i.createdAt)}>{timeAgo(i.createdAt)}</time> by {reporter}</p>
         </header>
         {i.status === "rejected" && <Notice tone="error">Rejected by an admin{i.reviewNote && `: ${i.reviewNote}`}</Notice>}
+        {i.detailsRemoved && <Notice>This report is more than {RETENTION_DAYS} days old, so its photos and exact location have been deleted.</Notice>}
         {i.status === "pending" && <Notice>No admin has checked this yet. Treat it as a warning, not a fact.</Notice>}
         <p className="max-w-[70ch] whitespace-pre-wrap break-words leading-relaxed">{i.description}</p>
         {!!i.evidence?.length && (
@@ -61,18 +62,23 @@ function Detail({ incident: i, me }: { incident: Incident; me: User }) {
           <p className="mt-3 text-sm text-muted-foreground">Based on detail, location, photos, confirmations and the reporter&apos;s record. It isn&apos;t proof.</p>
           <FeedbackButtons incident={i} className="mt-4 grid gap-2" />
         </Panel>
-        {admin && <Panel title="Review"><ReviewActions incident={i} />{i.anonymous && !i.mine && <RevealReporter id={i.id} />}</Panel>}
+        {admin && <Panel title="Review"><ReviewActions incident={i} />{i.anonymous && !i.mine && !i.detailsRemoved && <RevealReporter id={i.id} />}</Panel>}
         <Panel title="Where">
           <p className="flex gap-2"><MapPin className="mt-0.5 size-4.5 shrink-0 text-muted-foreground" aria-hidden />{i.location}</p>
-          {i.lat !== null && i.lng !== null && <Spot lat={i.lat} lng={i.lng} place={i.location} />}
+          {i.lat !== null && i.lng !== null && <Spot lat={i.lat} lng={i.lng} place={i.location} approximate={i.approximate} />}
         </Panel>
       </aside>
     </div>
   );
 }
 
-function Spot({ lat, lng, place }: { lat: number; lng: number; place: string }) {
-  return <LazyMap label={`Map showing ${place}`} pin={{ lat, lng }} className="mt-4 h-48 rounded-xl" />;
+function Spot({ lat, lng, place, approximate }: { lat: number; lng: number; place: string; approximate: boolean }) {
+  return (
+    <>
+      <LazyMap label={`Map showing ${approximate ? "the area around " : ""}${place}`} pin={{ lat, lng }} approximate={approximate} radiusKm={approximate ? 1.5 : undefined} className="mt-4 h-48 rounded-xl" />
+      <p className="mt-2 text-sm text-muted-foreground">{approximate ? "Somewhere in this area. The exact spot is hidden to protect the person who reported it." : "The exact spot. Other people see only the general area."}</p>
+    </>
+  );
 }
 
 function Comments({ id, me }: { id: string; me: User }) {

@@ -1,5 +1,8 @@
 import type { Category, Severity, Status } from "./api";
 
+/** How long the API keeps sensitive details: Days in backend/internal/retention. */
+export const RETENTION_DAYS = 90;
+
 export const SEVERITIES: Severity[] = ["critical", "high", "medium", "low"];
 
 export const severityLabel: Record<Severity, string> = { critical: "Critical", high: "High", medium: "Medium", low: "Low" };

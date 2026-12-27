@@ -40,7 +40,7 @@ Passwords: 12 to 72 characters with an uppercase letter, a number and a symbol.
 | --- | --- | --- |
 | `GET /incidents` | Signed in | `page, limit (max 100), severity, category, status, search, sort (newest, oldest, severity), mine`. Rejected reports only appear with `status=rejected` or `mine=true` |
 | `GET /incidents/map` | Signed in | `days` (1 to 365). Pinned incidents only |
-| `GET /incidents/nearby` | Signed in | `category, lat, lng`. Likely duplicates: within 1.5 km and 12 hours |
+| `GET /incidents/nearby` | Signed in | `category, lat, lng`. Likely duplicates: within about 2.5 km and 12 hours |
 | `GET /incidents/{id}` | Signed in | Includes `evidence` |
 | `POST /incidents` | Verified | `category, title, description, location, severity, lat?, lng?, anonymous`. JSON, or multipart with that JSON in `report` and up to 6 JPEG or PNG files in `evidence` (50 MB in total) |
 | `PUT /incidents/{id}/vote` | Verified | `vote`: confirm, flag, or empty to withdraw. Not on your own report |
@@ -55,6 +55,13 @@ rejected to pending; resolved to verified.
 `reportedBy` is `null` on an anonymous report to everyone but the reporter; admins
 ask through `/incidents/{id}/reporter`. Rejected reports are visible only to
 admins and the reporter.
+
+`lat` and `lng` are exact only for the reporter and admins. Everyone else gets a
+stand-in within about 1.5 km and `approximate: true`, and searches, alerts and the
+map use the same stand-in.
+
+After 90 days a report loses its photos, its exact position and the link to an
+anonymous reporter, and `detailsRemoved` is `true`.
 
 `confidence` (5 to 95) comes from fixed rules, not AI: detail, a pin, photos,
 confirmations, flags and the reporter's record. See `backend/internal/score`.

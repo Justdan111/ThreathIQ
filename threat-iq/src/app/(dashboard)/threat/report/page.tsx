@@ -11,7 +11,7 @@ import type { Point } from "@/components/map-view";
 import { SeverityMark } from "@/components/severity";
 import { Input } from "@/components/ui/input";
 import { api, type Incident } from "@/lib/api";
-import { CATEGORIES, categoryLabel, severityHint, severityLabel } from "@/lib/labels";
+import { CATEGORIES, categoryLabel, RETENTION_DAYS, severityHint, severityLabel } from "@/lib/labels";
 import { preparePhoto } from "@/lib/photos";
 import { useMe } from "@/lib/queries";
 import { useForm } from "@/lib/use-form";
@@ -85,7 +85,7 @@ export default function ReportPage() {
         <Panel title="Where" className="space-y-5">
           <Field label="Place" error={f.location} hint="A street, junction or landmark people will know.">{(p) => <Input {...p} name="location" maxLength={200} placeholder="Wuse Market, Abuja" />}</Field>
           <LocationPicker value={pin} onChange={setPin} />
-          <p className="text-sm text-muted-foreground">A pin is optional, but people nearby only get alerts for reports that have one. Everyone can see it, so mark the incident and not your home.</p>
+          <p className="text-sm text-muted-foreground">A pin is optional, but people nearby only get alerts for reports that have one. Other people see only the general area, not the exact spot. The place name above is shown as you write it, so don&apos;t use your own address.</p>
         </Panel>
 
         {!!similar.data?.length && (
@@ -96,7 +96,7 @@ export default function ReportPage() {
         )}
 
         <Panel title="Photos (optional)" className="space-y-3">
-          <p className="text-sm text-muted-foreground">Only take photos if it&apos;s safe. We remove the hidden location and device details.</p>
+          <p className="text-sm text-muted-foreground">Only take photos if it&apos;s safe. We remove the hidden location and device details, and delete photos after {RETENTION_DAYS} days.</p>
           <ul className="grid grid-cols-3 gap-3 sm:grid-cols-4">
             {photos.map((p, n) => (
               <li key={p.url} className="relative">
@@ -117,7 +117,7 @@ export default function ReportPage() {
 
         <label className="flex cursor-pointer gap-3 rounded-2xl border bg-card p-5">
           <input type="checkbox" name="anonymous" defaultChecked className="mt-0.5 size-5 shrink-0 accent-primary" />
-          <span><span className="block font-semibold">Keep my name off this report</span><span className="text-sm text-muted-foreground">Other people won&apos;t see who reported it. Admins who review reports still can.</span></span>
+          <span><span className="block font-semibold">Keep my name off this report</span><span className="text-sm text-muted-foreground">Other people won&apos;t see who reported it. Admins can look it up if they need to, and each look is recorded. After {RETENTION_DAYS} days we delete the link to you.</span></span>
         </label>
         {form.message && <Notice tone="error">{form.message}</Notice>}
         <SubmitButton pending={form.pending} className="w-full">Report incident</SubmitButton>

@@ -15,7 +15,8 @@ export const isAdmin = (u?: User) => u?.role === "admin" && !u.adminPaused;
 export type Person = { id: string; name: string; role: Role };
 export type Incident = {
   id: string; category: Category; title: string; description: string; location: string;
-  lat: number | null; lng: number | null; severity: Severity; status: Status; verified: boolean;
+  lat: number | null; lng: number | null; approximate: boolean; detailsRemoved: boolean;
+  severity: Severity; status: Status; verified: boolean;
   confidence: number; anonymous: boolean; reviewNote: string; reviewedAt: string | null;
   createdAt: string; updatedAt: string; confirmations: number; flags: number; comments: number;
   myVote: Vote | null; mine: boolean; reportedBy: Person | null;
