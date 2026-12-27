@@ -19,6 +19,7 @@ var (
 	ErrOwnReport   = errors.New("not allowed on your own report")
 	ErrState       = errors.New("not allowed in the current state")
 	ErrTwoStepOn   = errors.New("two-step sign-in is already on")
+	ErrDuplicate   = errors.New("already posted")
 	ErrLastAdmin   = errors.New("the last admin cannot be removed")
 	ErrLimit       = errors.New("limit reached")
 )

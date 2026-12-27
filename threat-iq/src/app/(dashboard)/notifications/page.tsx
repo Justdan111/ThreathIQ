@@ -24,8 +24,8 @@ export default function NotificationsPage() {
       <QueryState query={query} empty={query.data && list.length === 0 && <>Nothing yet. <Link href="/settings#areas" className="font-semibold text-primary hover:underline">Choose areas to follow</Link> and you&apos;ll hear about verified incidents there.</>}>
         <ul className="divide-y rounded-2xl border bg-card p-1.5">
           {list.map((n) => (
-            <li key={n.id}>{n.incidentId
-              ? <Link href={`/threat/${n.incidentId}`} onClick={() => !n.readAt && read.mutate(n.id)} className="press flex gap-3 rounded-xl p-3.5 hover:bg-muted">{row(n)}</Link>
+            <li key={n.id}>{n.incidentId || n.updateId
+              ? <Link href={n.incidentId ? `/threat/${n.incidentId}` : "/alerts"} onClick={() => !n.readAt && read.mutate(n.id)} className="press flex gap-3 rounded-xl p-3.5 hover:bg-muted">{row(n)}</Link>
               : <div className="flex gap-3 p-3.5">{row(n)}</div>}</li>
           ))}
         </ul>

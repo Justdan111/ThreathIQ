@@ -19,10 +19,11 @@ type AuditEntry struct {
 // AuditLog returns the latest actions. It names incidents, never their reporters.
 func (s *Store) AuditLog(ctx context.Context) ([]AuditEntry, error) {
 	rows, err := s.pool.Query(ctx, `
-		SELECT l.id, coalesce(u.name, ''), l.action, l.target_id, coalesce(i.title, t.name, ''), l.created_at
+		SELECT l.id, coalesce(u.name, ''), l.action, l.target_id, coalesce(i.title, o.title, t.name, ''), l.created_at
 		FROM audit_log l
 		LEFT JOIN users u ON u.id=l.actor_id
 		LEFT JOIN incidents i ON i.id=l.target_id
+		LEFT JOIN official_updates o ON o.id=l.target_id
 		LEFT JOIN users t ON t.id=l.target_id
 		ORDER BY l.id DESC LIMIT 100`)
 	if err != nil {

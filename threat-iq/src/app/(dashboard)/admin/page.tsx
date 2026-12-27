@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useState } from "react";
 import { PageHeader, QueryState, Segmented } from "@/components/common";
+import { OfficialAdmin } from "@/components/official-admin";
 import { ReviewActions } from "@/components/review-actions";
 import { SeverityBadge } from "@/components/severity";
 import { isAdmin } from "@/lib/api";
@@ -11,15 +12,15 @@ import { useAudit, useIncidents, useMe } from "@/lib/queries";
 
 export default function ReviewPage() {
   const me = useMe().data;
-  const [tab, setTab] = useState<"reports" | "activity">("reports");
+  const [tab, setTab] = useState<"reports" | "official" | "activity">("reports");
   const allowed = isAdmin(me);
   return (
     <>
       <PageHeader title="Review">{allowed ? "Verifying a report alerts everyone who follows that area." : "Only admins can review reports."}</PageHeader>
       {allowed && (
         <>
-          <div className="mb-6"><Segmented label="Show" value={tab} onChange={setTab} options={[{ value: "reports", label: "Reports" }, { value: "activity", label: "Activity" }]} /></div>
-          {tab === "reports" ? <Queue /> : <Activity />}
+          <div className="mb-6"><Segmented label="Show" value={tab} onChange={setTab} options={[{ value: "reports", label: "Reports" }, { value: "official", label: "Official alerts" }, { value: "activity", label: "Activity" }]} /></div>
+          {tab === "reports" ? <Queue /> : tab === "official" ? <OfficialAdmin /> : <Activity />}
         </>
       )}
     </>
@@ -53,6 +54,7 @@ function Queue() {
 const ACTIONS: Record<string, string> = {
   "incident.verified": "verified", "incident.rejected": "rejected", "incident.resolved": "resolved", "incident.pending": "returned to review",
   "reporter.view": "looked up who reported", "comment.delete": "deleted a comment", "role.promote": "made an admin:",
+  "update.published": "published the official alert", "update.dismissed": "dismissed the official alert",
   "twostep.on": "turned on two-step sign-in", "twostep.off": "turned off two-step sign-in", "user.delete": "Account deleted",
 };
 

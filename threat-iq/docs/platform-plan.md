@@ -52,7 +52,7 @@ system does not meet, or exposing who reported a crime.
       analytics, admin review, settings
 - [x] **5. Security:** two-step sign-in (required for admins in production), sealed
       reporter names, activity log, strict content policy, checks on every PR
-- [ ] **6. Official alerts:** weather and disaster warnings, agency news
+- [x] **6. Official alerts:** weather and disaster warnings, agency news
 - [ ] **7. Later, needs decisions or accounts:** production email, object storage,
       deployment, LLM-assisted triage, SMS/USSD/WhatsApp intake, push alerts
 

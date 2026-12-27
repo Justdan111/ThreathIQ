@@ -73,6 +73,18 @@ When two-step sign-in is on, `POST /auth/login` also needs `code`; without it th
 answer is 401 `TWO_STEP_REQUIRED`. In production an admin has no admin access until
 it is on (`adminPaused` in `/me`).
 
+## Official alerts
+
+| Endpoint | Access | Notes |
+| --- | --- | --- |
+| `GET /updates` | Signed in | `{ updates, sources }`. Warnings in force come first; `sources[].checkedAt` is the last successful read |
+| `GET /admin/updates` | Admin | Agency news waiting for a decision |
+| `POST /admin/updates` | Admin | `source, title, summary, instruction?, area?, severity, url, hours, everyone`. `url` must be https on `.gov.ng` or `.mil.ng`; `everyone` needs high or critical severity |
+| `POST /admin/updates/{id}` | Admin | `status`: published or dismissed |
+
+NiMet warnings and orange or red GDACS events in Nigeria are published automatically;
+NEMA, NSCDC and NAPTIP news waits for an admin. Sources are read every ten minutes.
+
 ## Insight and alerts
 
 | Endpoint | Access | Notes |

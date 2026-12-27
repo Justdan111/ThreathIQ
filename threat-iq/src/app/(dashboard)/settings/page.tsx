@@ -65,7 +65,7 @@ function Areas() {
   return (
     <Panel title="Areas you follow" action={!adding && <Button size="sm" variant="outline" onClick={() => setAdding(true)}>Add area</Button>}>
       <div id="areas" className="scroll-mt-24 space-y-4">
-        <p className="text-sm text-muted-foreground">You get a notification when an admin verifies an incident in one of these areas. Only you can see them.</p>
+        <p className="text-sm text-muted-foreground">You get a notification when an admin verifies an incident in one of these areas, or a weather warning covers it. Only you can see them.</p>
         <QueryState query={query} rows={1}>
           <ul className="divide-y">
             {query.data?.map((a) => (
