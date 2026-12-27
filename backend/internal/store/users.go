@@ -80,10 +80,13 @@ func (s *Store) LoginSucceeded(ctx context.Context, id string) error {
 	return err
 }
 
-// SetPassword also revokes every session issued before the change.
+// SetPassword also revokes every session issued before the change. It clears a
+// lockout only without two-step sign-in: otherwise someone who controls the email
+// could keep resetting the password to get more guesses at the code.
 func (s *Store) SetPassword(ctx context.Context, id, hash string) (User, error) {
 	return scanUser(s.pool.QueryRow(ctx, `UPDATE users SET password_hash=$2, token_version=token_version+1,
-		failed_logins=0, locked_until=NULL WHERE id=$1 RETURNING `+userCols, id, hash))
+		failed_logins=CASE WHEN totp_secret IS NULL THEN 0 ELSE failed_logins END,
+		locked_until=CASE WHEN totp_secret IS NULL THEN NULL ELSE locked_until END WHERE id=$1 RETURNING `+userCols, id, hash))
 }
 
 func (s *Store) DeleteUser(ctx context.Context, id string) error {

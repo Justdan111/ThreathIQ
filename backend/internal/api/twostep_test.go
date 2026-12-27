@@ -60,3 +60,29 @@ func TestProductionAdminsNeedTwoStep(t *testing.T) {
 		t.Error("the app needs to know why admin tools are missing")
 	}
 }
+
+func TestCodeGuessesLockTheAccount(t *testing.T) {
+	e := setup(t)
+	tok := e.user("ada", "user")
+	guess := func(n int) {
+		for range n {
+			e.want(e.call("POST", "/auth/login", "", map[string]string{"email": "ada@example.com", "password": pw, "code": "nope"}), 422, "VALIDATION_ERROR")
+		}
+	}
+	var start struct{ Key string }
+	e.want(e.call("POST", "/me/two-step", tok, map[string]string{"password": pw}), 200, "").into(t, &start)
+	secret, _ := base32.StdEncoding.WithPadding(base32.NoPadding).DecodeString(start.Key)
+	e.want(e.call("POST", "/me/two-step/enable", tok, map[string]string{"code": totp(secret, time.Now().Unix()/totpPeriod)}), 200, "")
+	guess(9)
+	e.want(e.call("POST", "/auth/forgot-password", "", map[string]string{"email": "ada@example.com"}), 200, "")
+	e.want(e.call("POST", "/auth/reset-password", "", map[string]string{"token": e.mail.token(t, "ada@example.com"), "newPassword": pw}), 200, "")
+	guess(1) // the tenth: a password reset must not start the count again
+	e.want(e.call("POST", "/auth/login", "", map[string]string{"email": "ada@example.com", "password": pw, "code": "nope"}), 403, "ACCOUNT_LOCKED")
+
+	ben := e.user("ben", "user")
+	e.want(e.call("POST", "/me/two-step", ben, map[string]string{"password": pw}), 200, "")
+	for range 10 {
+		e.want(e.call("POST", "/me/two-step/enable", ben, map[string]string{"code": "nope"}), 422, "VALIDATION_ERROR")
+	}
+	e.want(e.call("POST", "/me/two-step/enable", ben, map[string]string{"code": "nope"}), 403, "ACCOUNT_LOCKED")
+}

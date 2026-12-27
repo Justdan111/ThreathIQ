@@ -130,8 +130,16 @@ func (a *API) enableTwoStep(w http.ResponseWriter, r *http.Request) {
 		failErr(w, r, err)
 		return
 	}
+	if u.LockedUntil != nil && u.LockedUntil.After(time.Now()) {
+		fail(w, http.StatusForbidden, "ACCOUNT_LOCKED", "Too many failed attempts. Try again in 15 minutes.")
+		return
+	}
 	step, match := matchTOTP(secret, tidyCode(in.Code), time.Now())
 	if !match {
+		if err := a.store.LoginFailed(r.Context(), u.ID); err != nil {
+			failErr(w, r, err)
+			return
+		}
 		invalid(w, map[string]string{"code": "That code isn't right. Check your phone's clock and use the newest code."})
 		return
 	}
