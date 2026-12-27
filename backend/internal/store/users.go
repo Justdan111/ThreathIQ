@@ -19,18 +19,25 @@ type User struct {
 	PasswordHash  string     `json:"-"`
 	TokenVersion  int        `json:"-"`
 	LockedUntil   *time.Time `json:"-"`
+	TwoStep       bool       `json:"twoStep"`
+	TOTPSecret    []byte     `json:"-"` // encrypted
+	TOTPPending   []byte     `json:"-"`
+	// AdminPaused is set on each request, not stored: in production an admin
+	// has no admin powers until two-step sign-in is on.
+	AdminPaused bool `json:"adminPaused"`
 }
 
 // Admin reports whether the user may review incidents and see reporters. An
 // unverified address might belong to someone else, so it never counts.
-func (u User) Admin() bool { return u.Role == "admin" && u.EmailVerified }
+func (u User) Admin() bool { return u.Role == "admin" && u.EmailVerified && !u.AdminPaused }
 
-const userCols = `id, name, email, organization, phone, role, email_verified, created_at, password_hash, token_version, locked_until`
+const userCols = `id, name, email, organization, phone, role, email_verified, created_at, password_hash, token_version, locked_until, totp_secret, totp_pending`
 
 func scanUser(row pgx.Row) (User, error) {
 	var u User
 	err := row.Scan(&u.ID, &u.Name, &u.Email, &u.Organization, &u.Phone, &u.Role,
-		&u.EmailVerified, &u.CreatedAt, &u.PasswordHash, &u.TokenVersion, &u.LockedUntil)
+		&u.EmailVerified, &u.CreatedAt, &u.PasswordHash, &u.TokenVersion, &u.LockedUntil, &u.TOTPSecret, &u.TOTPPending)
+	u.TwoStep = len(u.TOTPSecret) > 0
 	return u, notFound(err)
 }
 

@@ -9,7 +9,7 @@ import { useEffect } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
-import { api, ApiError, type User } from "@/lib/api";
+import { api, ApiError, isAdmin, type User } from "@/lib/api";
 import { initials } from "@/lib/labels";
 import { useAction, useLiveUpdates, useMe, useNotices } from "@/lib/queries";
 import { cn } from "@/lib/utils";
@@ -77,7 +77,7 @@ function Shell({ user, path, children }: { user: User; path: string; children: R
   useLiveUpdates();
   const unread = useNotices().data?.unread ?? 0;
   const resend = useAction(() => api("/me/verification", { method: "POST" }), [], "Verification email sent");
-  const admin = user.role === "admin";
+  const admin = isAdmin(user);
   const items = admin ? [...NAV, { href: "/admin", label: "Review", icon: ClipboardCheck }] : NAV;
   const active = (href: string) => (href === "/threat" ? path.startsWith("/threat") && path !== "/threat/report" : path === href);
   const tabs = [NAV[0], NAV[1], null, NAV[2], admin ? items[5] : NAV[3]];
@@ -114,6 +114,12 @@ function Shell({ user, path, children }: { user: User; path: string; children: R
           <div className="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-xl bg-secondary px-4 py-3 text-sm">
             <p>Verify <strong className="break-all">{user.email}</strong> to report, confirm and comment.</p>
             <Button size="sm" variant="outline" disabled={resend.isPending} onClick={() => resend.mutate(undefined)}>Send the link again</Button>
+          </div>
+        )}
+        {user.adminPaused && (
+          <div className="mb-6 flex flex-wrap items-center justify-between gap-3 rounded-xl bg-secondary px-4 py-3 text-sm">
+            <p>Turn on two-step sign-in to use your admin tools.</p>
+            <Button asChild size="sm" variant="outline"><Link href="/settings#two-step">Turn it on</Link></Button>
           </div>
         )}
         {children}

@@ -64,6 +64,7 @@ func (a *API) authenticate(next http.Handler) http.Handler {
 			fail(w, http.StatusUnauthorized, "UNAUTHORIZED", "Your session has ended. Sign in again.")
 			return
 		}
+		u.AdminPaused = a.cfg.Production && u.Role == "admin" && !u.TwoStep
 		next.ServeHTTP(w, r.WithContext(context.WithValue(r.Context(), viewerKey{}, u)))
 	})
 }
@@ -201,8 +202,8 @@ var decoyHash = sync.OnceValue(func() []byte {
 
 func (a *API) login(w http.ResponseWriter, r *http.Request) {
 	var in struct {
-		Email, Password string
-		Remember        bool
+		Email, Password, Code string
+		Remember              bool
 	}
 	if !readJSON(w, r, &in) {
 		return
@@ -228,6 +229,23 @@ func (a *API) login(w http.ResponseWriter, r *http.Request) {
 		}
 		fail(w, http.StatusUnauthorized, "INVALID_CREDENTIALS", "Wrong email or password.")
 		return
+	}
+	if u.TwoStep {
+		if in.Code == "" {
+			fail(w, http.StatusUnauthorized, "TWO_STEP_REQUIRED", "Enter the code from your authenticator app.")
+			return
+		}
+		match, err := a.secondStep(r.Context(), u, in.Code)
+		if err == nil && !match {
+			if err = a.store.LoginFailed(r.Context(), u.ID); err == nil {
+				invalid(w, map[string]string{"code": "That code isn't right, or was already used."})
+				return
+			}
+		}
+		if err != nil {
+			failErr(w, r, err)
+			return
+		}
 	}
 	if err := a.store.LoginSucceeded(r.Context(), u.ID); err != nil {
 		failErr(w, r, err)

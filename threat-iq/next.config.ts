@@ -16,7 +16,8 @@ const nextConfig: NextConfig = {
           // Reset and verification links carry a token in the address.
           { key: "Referrer-Policy", value: "no-referrer" },
           { key: "X-Content-Type-Options", value: "nosniff" },
-          { key: "Content-Security-Policy", value: "frame-ancestors 'none'; base-uri 'self'; object-src 'none'" },
+          // Browsers ignore this over plain HTTP, so it is safe in development.
+          { key: "Strict-Transport-Security", value: "max-age=31536000" },
           { key: "Permissions-Policy", value: "geolocation=(self), camera=(), microphone=()" },
         ],
       },

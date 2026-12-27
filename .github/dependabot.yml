@@ -1,0 +1,5 @@
+version: 2
+updates:
+  - { package-ecosystem: gomod, directory: /backend, schedule: { interval: weekly }, groups: { go: { patterns: ["*"] } } }
+  - { package-ecosystem: npm, directory: /threat-iq, schedule: { interval: weekly }, groups: { web: { patterns: ["*"] } } }
+  - { package-ecosystem: github-actions, directory: /, schedule: { interval: weekly } }

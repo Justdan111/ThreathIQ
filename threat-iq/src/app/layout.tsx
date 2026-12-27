@@ -1,4 +1,5 @@
 import type { Metadata, Viewport } from "next";
+import { headers } from "next/headers";
 import { Providers } from "@/components/providers";
 import "./globals.css";
 
@@ -15,10 +16,11 @@ export const viewport: Viewport = {
   ],
 };
 
-export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
+export default async function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
+  const nonce = (await headers()).get("x-nonce") ?? undefined; // see proxy.ts
   return (
     <html lang="en" suppressHydrationWarning>
-      <body><Providers>{children}</Providers></body>
+      <body><Providers nonce={nonce}>{children}</Providers></body>
     </html>
   );
 }

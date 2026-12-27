@@ -74,7 +74,9 @@ type env struct {
 }
 
 // setup needs TEST_DATABASE_URL to name a disposable database: it is emptied.
-func setup(t *testing.T) *env {
+func setup(t *testing.T) *env { return setupWith(t, false) }
+
+func setupWith(t *testing.T, production bool) *env {
 	t.Helper()
 	url := os.Getenv("TEST_DATABASE_URL")
 	if url == "" {
@@ -97,7 +99,7 @@ func setup(t *testing.T) *env {
 		t.Fatal(err)
 	}
 	e := &env{t: t, pool: pool, mail: &outbox{last: map[string]string{}}, cfg: config.Config{
-		AppURL: "http://localhost:3000", JWTSecret: []byte(strings.Repeat("k", 32)), UploadDir: t.TempDir()}}
+		Production: production, AppURL: "http://localhost:3000", JWTSecret: []byte(strings.Repeat("k", 32)), UploadDir: t.TempDir()}}
 	h, err := New(e.cfg, store.New(pool), e.mail, live.NewHub()).Handler()
 	if err != nil {
 		t.Fatal(err)
@@ -293,8 +295,18 @@ func TestAnonymousReporterIsHidden(t *testing.T) {
 	if i := e.incident(other, open.ID); i.ReportedBy == nil || i.ReportedBy.Name != "ada" {
 		t.Error("an open report should name the reporter")
 	}
-	if i := e.incident(admin, hidden.ID); i.ReportedBy == nil {
-		t.Error("admins should see the reporter")
+	if i := e.incident(admin, hidden.ID); i.ReportedBy != nil {
+		t.Error("an admin must ask before seeing the reporter")
+	}
+	e.want(e.call("POST", "/incidents/"+hidden.ID+"/reporter", other, nil), 403, "FORBIDDEN")
+	e.want(e.call("GET", "/admin/audit", other, nil), 403, "FORBIDDEN")
+	var who store.Person
+	e.want(e.call("POST", "/incidents/"+hidden.ID+"/reporter", admin, nil), 200, "").into(t, &who)
+	var entries []store.AuditEntry
+	r := e.want(e.call("GET", "/admin/audit", admin, nil), 200, "")
+	r.into(t, &entries)
+	if who.Name != "ada" || entries[0].Action != "reporter.view" || entries[0].Actor != "lee" || strings.Contains(r.raw, `"ada"`) {
+		t.Errorf("looking must be logged without naming the reporter: %+v %s", who, r.raw)
 	}
 	if i := e.incident(reporter, hidden.ID); !i.Mine {
 		t.Error("reporters should recognise their own report")

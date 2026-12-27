@@ -6,10 +6,11 @@ import { use, useRef } from "react";
 import { Field, Meter, Notice, Panel, QueryState, Textarea } from "@/components/common";
 import { FeedbackButtons } from "@/components/feedback-buttons";
 import { LazyMap } from "@/components/map-lazy";
+import { RevealReporter } from "@/components/reveal-reporter";
 import { ReviewActions } from "@/components/review-actions";
 import { SeverityBadge, StatusBadge } from "@/components/severity";
 import { Button } from "@/components/ui/button";
-import { api, type Incident, type User } from "@/lib/api";
+import { api, isAdmin, type Incident, type User } from "@/lib/api";
 import { categoryLabel, fullDate, plural, timeAgo } from "@/lib/labels";
 import { useAction, useComments, useIncident, useMe } from "@/lib/queries";
 
@@ -26,7 +27,7 @@ export default function IncidentPage({ params }: { params: Promise<{ id: string 
 }
 
 function Detail({ incident: i, me }: { incident: Incident; me: User }) {
-  const admin = me.role === "admin";
+  const admin = isAdmin(me);
   const reporter = i.mine ? "you" : i.reportedBy ? i.reportedBy.name : i.anonymous ? "someone who chose to stay anonymous" : "a former member";
   return (
     <div className="grid items-start gap-6 lg:grid-cols-[1fr_20rem]">
@@ -34,7 +35,7 @@ function Detail({ incident: i, me }: { incident: Incident; me: User }) {
         <header>
           <div className="mb-3 flex flex-wrap items-center gap-3"><SeverityBadge severity={i.severity} /><StatusBadge status={i.status} /></div>
           <h1 className="type-title">{i.title}</h1>
-          <p className="mt-2 text-muted-foreground">{categoryLabel[i.category]}, reported <time dateTime={i.createdAt} title={fullDate(i.createdAt)}>{timeAgo(i.createdAt)}</time> by {reporter}{admin && i.anonymous && !i.mine && i.reportedBy && " (hidden from other users)"}</p>
+          <p className="mt-2 text-muted-foreground">{categoryLabel[i.category]}, reported <time dateTime={i.createdAt} title={fullDate(i.createdAt)}>{timeAgo(i.createdAt)}</time> by {reporter}</p>
         </header>
         {i.status === "rejected" && <Notice tone="error">Rejected by an admin{i.reviewNote && `: ${i.reviewNote}`}</Notice>}
         {i.status === "pending" && <Notice>No admin has checked this yet. Treat it as a warning, not a fact.</Notice>}
@@ -60,7 +61,7 @@ function Detail({ incident: i, me }: { incident: Incident; me: User }) {
           <p className="mt-3 text-sm text-muted-foreground">Based on detail, location, photos, confirmations and the reporter&apos;s record. It isn&apos;t proof.</p>
           <FeedbackButtons incident={i} className="mt-4 grid gap-2" />
         </Panel>
-        {admin && <Panel title="Review"><ReviewActions incident={i} /></Panel>}
+        {admin && <Panel title="Review"><ReviewActions incident={i} />{i.anonymous && !i.mine && <RevealReporter id={i.id} />}</Panel>}
         <Panel title="Where">
           <p className="flex gap-2"><MapPin className="mt-0.5 size-4.5 shrink-0 text-muted-foreground" aria-hidden />{i.location}</p>
           {i.lat !== null && i.lng !== null && <Spot lat={i.lat} lng={i.lng} place={i.location} />}
@@ -90,7 +91,7 @@ function Comments({ id, me }: { id: string; me: User }) {
                 <p className="text-sm"><strong>{c.author.name}</strong> <span className="text-muted-foreground">{c.author.role === "admin" && "Admin, "}{timeAgo(c.createdAt)}</span></p>
                 <p className="mt-0.5 whitespace-pre-wrap break-words">{c.body}</p>
               </div>
-              {(c.mine || me.role === "admin") && <Button variant="ghost" size="icon" aria-label={`Delete comment by ${c.author.name}`} disabled={remove.isPending} onClick={() => remove.mutate(c.id)}><Trash2 /></Button>}
+              {(c.mine || isAdmin(me)) && <Button variant="ghost" size="icon" aria-label={`Delete comment by ${c.author.name}`} disabled={remove.isPending} onClick={() => remove.mutate(c.id)}><Trash2 /></Button>}
             </li>
           ))}
         </ul>

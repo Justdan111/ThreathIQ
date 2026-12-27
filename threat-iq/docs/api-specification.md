@@ -52,11 +52,26 @@ Passwords: 12 to 72 characters with an uppercase letter, a number and a symbol.
 Review moves: pending to verified or rejected; verified to resolved or rejected;
 rejected to pending; resolved to verified.
 
-`reportedBy` is `null` when a report is anonymous to the caller. Admins and the
-reporter always see it. Rejected reports are visible only to those two groups.
+`reportedBy` is `null` on an anonymous report to everyone but the reporter; admins
+ask through `/incidents/{id}/reporter`. Rejected reports are visible only to
+admins and the reporter.
 
 `confidence` (5 to 95) comes from fixed rules, not AI: detail, a pin, photos,
 confirmations, flags and the reporter's record. See `backend/internal/score`.
+
+## Two-step sign-in and activity
+
+| Endpoint | Access | Notes |
+| --- | --- | --- |
+| `POST /me/two-step` | Signed in | `password`. Returns `{ key, link }` for an authenticator app |
+| `POST /me/two-step/enable` | Signed in | `code`. Returns `recoveryCodes` once and ends other sessions |
+| `POST /me/two-step/disable` | Signed in | `password, code` |
+| `POST /incidents/{id}/reporter` | Admin | Names an anonymous reporter. Every call is written to the activity log |
+| `GET /admin/audit` | Admin | The latest 100 actions |
+
+When two-step sign-in is on, `POST /auth/login` also needs `code`; without it the
+answer is 401 `TWO_STEP_REQUIRED`. In production an admin has no admin access until
+it is on (`adminPaused` in `/me`).
 
 ## Insight and alerts
 

@@ -3,7 +3,7 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect } from "react";
 import { toast } from "sonner";
-import { api, type AlertArea, type Analytics, type Comment, type Contributor, type Incident, type IncidentPage, type MapPoint, type Notice, type Stats, type User, type Vote } from "./api";
+import { api, type AlertArea, type Analytics, type AuditEntry, type Comment, type Contributor, type Incident, type IncidentPage, type MapPoint, type Notice, type Stats, type User, type Vote } from "./api";
 
 export const useMe = () => useQuery({ queryKey: ["me"], queryFn: () => api<User>("/me"), staleTime: 60_000 });
 export const useStats = () => useQuery({ queryKey: ["incidents", "stats"], queryFn: () => api<Stats>("/dashboard/stats") });
@@ -18,6 +18,8 @@ export const useContributors = () => useQuery({ queryKey: ["incidents", "contrib
 export const useComments = (id: string) => useQuery({ queryKey: ["comments", id], queryFn: () => api<Comment[]>(`/incidents/${id}/comments`) });
 export const useNotices = () => useQuery({ queryKey: ["notices"], queryFn: () => api<{ notifications: Notice[]; unread: number }>("/notifications") });
 export const useAreas = () => useQuery({ queryKey: ["areas"], queryFn: () => api<AlertArea[]>("/alert-areas") });
+
+export const useAudit = () => useQuery({ queryKey: ["audit"], queryFn: () => api<AuditEntry[]>("/admin/audit") });
 
 /** A change to the server: refreshes the named queries and reports failures. */
 export function useAction<V>(run: (v: V) => Promise<unknown>, refresh: string[], success?: string) {

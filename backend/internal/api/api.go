@@ -80,6 +80,9 @@ func (a *API) Handler() (http.Handler, error) {
 			r.Delete("/me", a.deleteMe)
 			r.Post("/me/password", a.changePassword)
 			r.Post("/me/verification", a.resendVerification)
+			r.Post("/me/two-step", a.startTwoStep)
+			r.Post("/me/two-step/enable", a.enableTwoStep)
+			r.Post("/me/two-step/disable", a.disableTwoStep)
 			r.Get("/events", a.events)
 
 			r.Get("/incidents", a.listIncidents)
@@ -109,6 +112,8 @@ func (a *API) Handler() (http.Handler, error) {
 			r.Group(func(r chi.Router) {
 				r.Use(requireAdmin)
 				r.Post("/incidents/{id}/review", a.review)
+				r.Post("/incidents/{id}/reporter", a.reporter)
+				r.Get("/admin/audit", a.auditLog)
 			})
 		})
 	})
@@ -156,6 +161,8 @@ func failErr(w http.ResponseWriter, r *http.Request, err error) {
 		fail(w, http.StatusForbidden, "OWN_REPORT", "You can't do this on your own report.")
 	case errors.Is(err, store.ErrState):
 		fail(w, http.StatusConflict, "INVALID_STATE", "The report's status has changed, so this no longer applies.")
+	case errors.Is(err, store.ErrTwoStepOn):
+		fail(w, http.StatusConflict, "INVALID_STATE", "Two-step sign-in is already on.")
 	case errors.Is(err, store.ErrLastAdmin):
 		fail(w, http.StatusConflict, "LAST_ADMIN", "Make someone else an admin first.")
 	case errors.Is(err, store.ErrLimit):

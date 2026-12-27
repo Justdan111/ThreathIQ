@@ -45,7 +45,8 @@ type Incident struct {
 	Comments      int        `json:"comments"`
 	MyVote        *string    `json:"myVote"`
 	Mine          bool       `json:"mine"`
-	// ReportedBy is null when the report is anonymous to this viewer.
+	// ReportedBy is null on an anonymous report, even for admins: they have to
+	// ask through Reporter, which leaves a record.
 	ReportedBy *Person `json:"reportedBy"`
 	Evidence   []Photo `json:"evidence,omitempty"`
 }
@@ -79,7 +80,7 @@ func scanIncident(row pgx.Row, viewer User) (Incident, error) {
 		return i, notFound(err)
 	}
 	i.Verified = i.Status == "verified" || i.Status == "resolved"
-	if id != nil && (!i.Anonymous || i.Mine || viewer.Admin()) {
+	if id != nil && (!i.Anonymous || i.Mine) {
 		i.ReportedBy = &Person{*id, *name, *role}
 	}
 	return i, nil

@@ -7,7 +7,7 @@ import { useState } from "react";
 import { Toaster } from "sonner";
 import { ApiError } from "@/lib/api";
 
-export function Providers({ children }: { children: React.ReactNode }) {
+export function Providers({ nonce, children }: { nonce?: string; children: React.ReactNode }) {
   const [client] = useState(() => new QueryClient({
     defaultOptions: {
       queries: {
@@ -17,7 +17,7 @@ export function Providers({ children }: { children: React.ReactNode }) {
     },
   }));
   return (
-    <ThemeProvider attribute="class" defaultTheme="system" enableSystem disableTransitionOnChange>
+    <ThemeProvider nonce={nonce} attribute="class" defaultTheme="system" enableSystem disableTransitionOnChange>
       <QueryClientProvider client={client}>
         <MotionConfig reducedMotion="user" transition={{ type: "spring", bounce: 0, duration: 0.35 }}>
           {children}
