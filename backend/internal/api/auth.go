@@ -235,9 +235,12 @@ func (a *API) login(w http.ResponseWriter, r *http.Request) {
 			fail(w, http.StatusUnauthorized, "TWO_STEP_REQUIRED", "Enter the code from your authenticator app.")
 			return
 		}
+		if codesLocked(w, u) {
+			return
+		}
 		match, err := a.secondStep(r.Context(), u, in.Code)
 		if err == nil && !match {
-			if err = a.store.LoginFailed(r.Context(), u.ID); err == nil {
+			if err = a.store.TwoStepFailed(r.Context(), u.ID); err == nil {
 				invalid(w, map[string]string{"code": "That code isn't right, or was already used."})
 				return
 			}

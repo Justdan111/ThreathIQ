@@ -79,6 +79,17 @@ func TestCodeGuessesLockTheAccount(t *testing.T) {
 	guess(1) // the tenth: a password reset must not start the count again
 	e.want(e.call("POST", "/auth/login", "", map[string]string{"email": "ada@example.com", "password": pw, "code": "nope"}), 403, "ACCOUNT_LOCKED")
 
+	// Guessing passwords must not lock codes, and a reset must lift that lock.
+	cat := e.user("cat", "user")
+	for range 10 {
+		e.want(e.call("POST", "/auth/login", "", map[string]string{"email": "cat@example.com", "password": "nope"}), 401, "INVALID_CREDENTIALS")
+	}
+	e.want(e.call("POST", "/auth/forgot-password", "", map[string]string{"email": "cat@example.com"}), 200, "")
+	e.want(e.call("POST", "/auth/reset-password", "", map[string]string{"token": e.mail.token(t, "cat@example.com"), "newPassword": pw}), 200, "")
+	e.want(e.call("GET", "/me", cat, nil), 401, "UNAUTHORIZED")
+	cat = e.login("cat@example.com", pw)
+	e.want(e.call("POST", "/me/two-step", cat, map[string]string{"password": pw}), 200, "")
+
 	ben := e.user("ben", "user")
 	e.want(e.call("POST", "/me/two-step", ben, map[string]string{"password": pw}), 200, "")
 	for range 10 {

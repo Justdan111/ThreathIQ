@@ -71,6 +71,15 @@ func (a *API) openSecret(userID string, sealed []byte) ([]byte, error) {
 	return g.Open(nil, nil, sealed, []byte(userID))
 }
 
+// codesLocked answers the request when too many wrong codes have been tried.
+func codesLocked(w http.ResponseWriter, u store.User) bool {
+	if u.TOTPLockedUntil == nil || u.TOTPLockedUntil.Before(time.Now()) {
+		return false
+	}
+	fail(w, http.StatusForbidden, "ACCOUNT_LOCKED", "Too many wrong codes. Try again in 15 minutes.")
+	return true
+}
+
 func tidyCode(c string) string {
 	return strings.ToUpper(strings.NewReplacer(" ", "", "-", "").Replace(c))
 }
@@ -130,13 +139,12 @@ func (a *API) enableTwoStep(w http.ResponseWriter, r *http.Request) {
 		failErr(w, r, err)
 		return
 	}
-	if u.LockedUntil != nil && u.LockedUntil.After(time.Now()) {
-		fail(w, http.StatusForbidden, "ACCOUNT_LOCKED", "Too many failed attempts. Try again in 15 minutes.")
+	if codesLocked(w, u) {
 		return
 	}
 	step, match := matchTOTP(secret, tidyCode(in.Code), time.Now())
 	if !match {
-		if err := a.store.LoginFailed(r.Context(), u.ID); err != nil {
+		if err := a.store.TwoStepFailed(r.Context(), u.ID); err != nil {
 			failErr(w, r, err)
 			return
 		}
@@ -170,9 +178,12 @@ func (a *API) disableTwoStep(w http.ResponseWriter, r *http.Request) {
 		ok(w, http.StatusOK, nil, "Two-step sign-in is off.")
 		return
 	}
+	if codesLocked(w, u) {
+		return
+	}
 	match, err := a.secondStep(r.Context(), u, in.Code)
 	if err == nil && !match {
-		if err = a.store.LoginFailed(r.Context(), u.ID); err == nil {
+		if err = a.store.TwoStepFailed(r.Context(), u.ID); err == nil {
 			invalid(w, map[string]string{"code": "That code isn't right, or was already used."})
 			return
 		}
