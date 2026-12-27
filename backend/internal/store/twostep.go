@@ -60,3 +60,14 @@ func (s *Store) DisableTwoStep(ctx context.Context, actor, id string) error {
 		return audit(ctx, tx, actor, "twostep.off", id, "")
 	})
 }
+
+// TwoStepFailed counts a wrong code and locks codes for 15 minutes at the tenth.
+// Callers must have checked the password or session first, so that a stranger
+// can't lock anyone out this way.
+func (s *Store) TwoStepFailed(ctx context.Context, id string) error {
+	_, err := s.pool.Exec(ctx, `UPDATE users SET
+		totp_locked_until = CASE WHEN totp_failures + 1 >= 10 THEN now() + interval '15 minutes' ELSE totp_locked_until END,
+		totp_failures     = CASE WHEN totp_failures + 1 >= 10 THEN 0 ELSE totp_failures + 1 END
+		WHERE id=$1`, id)
+	return err
+}
