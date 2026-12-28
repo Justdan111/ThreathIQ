@@ -16,7 +16,10 @@ import (
 var (
 	ErrNotFound    = errors.New("not found")
 	ErrEmailExists = errors.New("email already registered")
+	ErrOwnReport   = errors.New("not allowed on your own report")
+	ErrState       = errors.New("not allowed in the current state")
 	ErrLastAdmin   = errors.New("the last admin cannot be removed")
+	ErrLimit       = errors.New("limit reached")
 )
 
 type Store struct{ pool *pgxpool.Pool }

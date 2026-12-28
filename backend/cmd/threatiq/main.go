@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"net"
 	"net/http"
 	"os"
 	"os/signal"
@@ -15,6 +16,7 @@ import (
 	"github.com/Justdan111/ThreathIQ/backend/internal/api"
 	"github.com/Justdan111/ThreathIQ/backend/internal/config"
 	"github.com/Justdan111/ThreathIQ/backend/internal/db"
+	"github.com/Justdan111/ThreathIQ/backend/internal/live"
 	"github.com/Justdan111/ThreathIQ/backend/internal/mail"
 	"github.com/Justdan111/ThreathIQ/backend/internal/store"
 )
@@ -84,7 +86,7 @@ func run() error {
 	if cfg.SMTPAddr != "" {
 		sender = mail.SMTP{Addr: cfg.SMTPAddr, User: cfg.SMTPUser, Pass: cfg.SMTPPass, From: cfg.MailFrom}
 	}
-	handler, err := api.New(cfg, st, sender).Handler()
+	handler, err := api.New(cfg, st, sender, live.NewHub()).Handler()
 	if err != nil {
 		return err
 	}
@@ -95,6 +97,12 @@ func run() error {
 		WriteTimeout:      3 * time.Minute,
 		IdleTimeout:       2 * time.Minute,
 	}
+	// Live streams never go idle, so cancel them for a shutdown to finish.
+	base, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	srv.BaseContext = func(net.Listener) context.Context { return base }
+	srv.RegisterOnShutdown(cancel)
+
 	failed := make(chan error, 1)
 	go func() { failed <- srv.ListenAndServe() }()
 	slog.Info("listening", "addr", cfg.Addr)

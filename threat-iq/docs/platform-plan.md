@@ -44,7 +44,7 @@ system does not meet, or exposing who reported a crime.
 ## Phases
 
 - [x] **1. API core:** auth, incidents, dashboard, migrations, tests
-- [ ] **2. API community:** confirm/flag, comments, moderation, alert areas,
+- [x] **2. API community:** confirm/flag, comments, moderation, alert areas,
       notifications, analytics, evidence, live events
 - [ ] **3. Web foundation and MVP:** upgrades, design system, auth, dashboard,
       feed, detail, report, landing page

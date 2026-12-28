@@ -159,11 +159,13 @@ type NewIncident struct {
 	Category, Title, Description, Location, Severity string
 	Lat, Lng                                         *float64
 	Anonymous                                        bool
+	Photos                                           []Photo
 }
 
-// CreateIncident stores a report and returns its id.
-func (s *Store) CreateIncident(ctx context.Context, reporter User, n NewIncident) (string, error) {
+// CreateIncident returns the new id and the admins notified, if any.
+func (s *Store) CreateIncident(ctx context.Context, reporter User, n NewIncident) (string, []string, error) {
 	id := NewID("inc")
+	var told []string
 	err := s.tx(ctx, func(tx pgx.Tx) error {
 		_, err := tx.Exec(ctx, `INSERT INTO incidents (id, category, title, description, location, lat, lng, severity, anonymous, reported_by)
 			VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)`,
@@ -171,9 +173,26 @@ func (s *Store) CreateIncident(ctx context.Context, reporter User, n NewIncident
 		if err != nil {
 			return err
 		}
+		for _, p := range n.Photos {
+			if _, err := tx.Exec(ctx, `INSERT INTO evidence (id, incident_id, width, height) VALUES ($1,$2,$3,$4)`, p.ID, id, p.Width, p.Height); err != nil {
+				return err
+			}
+		}
+		if n.Severity == "critical" {
+			rows, err := tx.Query(ctx, `SELECT id FROM users WHERE role='admin' AND id<>$1`, reporter.ID)
+			if err != nil {
+				return err
+			}
+			if told, err = pgx.CollectRows(rows, pgx.RowTo[string]); err != nil {
+				return err
+			}
+			if err := notify(ctx, tx, told, "moderation", "Critical report needs review", n.Title+" · "+n.Location, &id); err != nil {
+				return err
+			}
+		}
 		return rescore(ctx, tx, id)
 	})
-	return id, err
+	return id, told, err
 }
 
 // rescore recomputes confidence from what is stored.
