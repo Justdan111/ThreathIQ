@@ -1,0 +1,43 @@
+# ThreatIQ API
+
+Go, chi, pgx and Postgres. Endpoints: `../threat-iq/docs/api-specification.md`.
+
+## Run it
+
+```bash
+docker compose up -d --wait        # Postgres on 127.0.0.1:5433
+go run ./cmd/threatiq seed         # optional: demo accounts and incidents
+go run ./cmd/threatiq              # applies migrations, listens on :8081
+```
+
+`seed` prints the demo sign-ins. Without SMTP settings, verification and reset
+links are printed in the log. Settings are listed in `.env.example`.
+
+To make the first real admin, register, open the link in
+the verification email, then run
+`go run ./cmd/threatiq promote you@example.com`.
+
+## Test it
+
+```bash
+docker compose exec db createdb -U threatiq threatiq_test
+TEST_DATABASE_URL='postgres://threatiq:threatiq@127.0.0.1:5433/threatiq_test?sslmode=disable' go test -race ./...
+```
+
+API tests are skipped when `TEST_DATABASE_URL` is unset. The database is emptied
+on every run, so its name must end in `_test`.
+
+## Layout
+
+| Path | What it holds |
+| --- | --- |
+| `cmd/threatiq` | Server start-up, `seed`, `promote` |
+| `internal/api` | Routes, input checks, sessions |
+| `internal/store` | All SQL, including who may see what |
+| `internal/score` | Confidence rules |
+| `internal/db` | Connection and migrations |
+
+## Limits to know about
+
+- Rate limits are held in memory: run **one instance** until they
+  move to Postgres or Redis.
