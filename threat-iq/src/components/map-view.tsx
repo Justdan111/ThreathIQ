@@ -19,6 +19,8 @@ type Props = {
   /** One chosen spot, with an optional radius drawn round it. */
   pin?: Point | null;
   radiusKm?: number;
+  /** Draw only the radius, for a spot that isn't exact. */
+  approximate?: boolean;
   onPick?: (p: Point) => void;
   className?: string;
 };
@@ -96,7 +98,7 @@ export default function MapView(props: Props) {
   const marker = useRef<Marker | null>(null);
   const latest = useRef(props);
   const [failed, setFailed] = useState(false);
-  const { label, className, points, heat, pin, radiusKm } = props;
+  const { label, className, points, heat, pin, radiusKm, approximate } = props;
 
   useEffect(() => { latest.current = props; });
 
@@ -111,7 +113,7 @@ export default function MapView(props: Props) {
       instance = new gl.Map({
         container: box.current,
         style: `https://tiles.openfreemap.org/styles/${resolvedTheme === "dark" ? "dark" : "positron"}`,
-        ...(start ? { center: [start.lng, start.lat] as [number, number], zoom: 12 } : { bounds: NIGERIA, fitBoundsOptions: { padding: 20 } }),
+        ...(start ? { center: [start.lng, start.lat] as [number, number], zoom: latest.current.approximate ? 11.3 : 12 } : { bounds: NIGERIA, fitBoundsOptions: { padding: 20 } }),
         attributionControl: { compact: true },
         cooperativeGestures: Boolean(latest.current.onPick), // don't trap scrolling inside a form
       });
@@ -120,7 +122,7 @@ export default function MapView(props: Props) {
       m.addControl(new gl.NavigationControl({ showCompass: false }), "top-right");
       m.on("style.load", () => { addLayers(m, resolvedTheme === "dark"); sync(m, latest.current); });
       marker.current = new gl.Marker({ color: css("primary") });
-      if (start) marker.current.setLngLat([start.lng, start.lat]).addTo(m);
+      if (start && !latest.current.approximate) marker.current.setLngLat([start.lng, start.lat]).addTo(m);
 
       const hit = (point: { x: number; y: number }): MapGeoJSONFeature | undefined => {
         if (!m.getLayer("signs") || latest.current.heat) return;
@@ -147,9 +149,10 @@ export default function MapView(props: Props) {
   useEffect(() => {
     if (!map.current || !marker.current) return;
     if (!pin) { marker.current.remove(); return; }
+    if (approximate) return;
     marker.current.setLngLat([pin.lng, pin.lat]).addTo(map.current);
     map.current.easeTo({ center: [pin.lng, pin.lat], zoom: Math.max(map.current.getZoom(), 11) });
-  }, [pin]);
+  }, [pin, approximate]);
 
   if (failed) return <div className={cn("grid place-items-center rounded-2xl bg-muted p-6 text-center text-muted-foreground", className)}>The map can&apos;t be shown in this browser. Everything else still works.</div>;
   // MapLibre sets position on its own element, so sizing goes on a wrapper.

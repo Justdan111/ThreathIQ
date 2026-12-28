@@ -39,6 +39,7 @@ on every run, so its name must end in `_test`.
 | `internal/api` | Routes, input checks, sessions, uploads |
 | `internal/store` | All SQL, including who may see what |
 | `internal/feeds` | Official alerts: weather, disasters, agency news |
+| `internal/retention` | Deletes photos, exact positions and reporter links after 90 days |
 | `internal/score` | Confidence rules |
 | `internal/live` | Live event fan-out |
 | `internal/db` | Connection and migrations |
@@ -48,4 +49,5 @@ on every run, so its name must end in `_test`.
 - Live events and rate limits are held in memory: run **one instance** until they
   move to Postgres or Redis.
 - Photos are stored on local disk, so the upload directory needs a persistent volume.
+- Database backups still hold deleted details, so don't keep them longer than you need.
 - Uploads ignore EXIF rotation. The web app straightens photos before sending.

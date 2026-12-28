@@ -163,6 +163,8 @@ func failErr(w http.ResponseWriter, r *http.Request, err error) {
 		fail(w, http.StatusConflict, "EMAIL_EXISTS", "That email is already registered.")
 	case errors.Is(err, store.ErrOwnReport):
 		fail(w, http.StatusForbidden, "OWN_REPORT", "You can't do this on your own report.")
+	case errors.Is(err, store.ErrTooOld):
+		fail(w, http.StatusConflict, "TOO_OLD", "This report is too old for that. Its sensitive details have been deleted.")
 	case errors.Is(err, store.ErrState):
 		fail(w, http.StatusConflict, "INVALID_STATE", "The report's status has changed, so this no longer applies.")
 	case errors.Is(err, store.ErrTwoStepOn):

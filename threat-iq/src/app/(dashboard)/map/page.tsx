@@ -54,7 +54,7 @@ export default function MapPage() {
           )}
         </AnimatePresence>
       </div>
-      <p className="mt-3 text-sm text-muted-foreground">Prefer a list? <Link href="/threat" className="font-semibold text-primary hover:underline">Browse all incidents</Link>, including those without a pin.</p>
+      <p className="mt-3 text-sm text-muted-foreground">Signs show the general area, not the exact spot. Prefer a list? <Link href="/threat" className="font-semibold text-primary hover:underline">Browse all incidents</Link>, including those without a pin.</p>
     </>
   );
 }

@@ -24,9 +24,10 @@ export function ReviewActions({ incident: i }: { incident: Incident }) {
   );
   return (
     <div className="flex flex-wrap gap-2">
-      {i.status === "pending" && <Button disabled={review.isPending} onClick={() => go("verified")}>Verify report</Button>}
+      {i.detailsRemoved && i.status !== "verified" && <p className="w-full text-sm text-muted-foreground">Too old to verify, because its details have been deleted.</p>}
+      {i.status === "pending" && !i.detailsRemoved && <Button disabled={review.isPending} onClick={() => go("verified")}>Verify report</Button>}
       {i.status === "verified" && <Button disabled={review.isPending} onClick={() => go("resolved")}>Mark as resolved</Button>}
-      {i.status === "resolved" && <Button variant="outline" disabled={review.isPending} onClick={() => go("verified")}>Reopen</Button>}
+      {i.status === "resolved" && !i.detailsRemoved && <Button variant="outline" disabled={review.isPending} onClick={() => go("verified")}>Reopen</Button>}
       {i.status === "rejected" && <Button variant="outline" disabled={review.isPending} onClick={() => go("pending")}>Return to review</Button>}
       {(i.status === "pending" || i.status === "verified") && <Button variant="outline" onClick={() => setRejecting(true)}>Reject…</Button>}
     </div>

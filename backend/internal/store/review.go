@@ -21,12 +21,15 @@ func (s *Store) Review(ctx context.Context, admin User, id, to, note string) ([]
 	}
 	var told []string
 	err := s.tx(ctx, func(tx pgx.Tx) error {
-		from, reporter, err := lock(ctx, tx, admin, id)
+		from, reporter, redacted, err := lock(ctx, tx, admin, id)
 		if err != nil {
 			return err
 		}
 		if reporter != nil && *reporter == admin.ID {
 			return ErrOwnReport
+		}
+		if redacted && to == "verified" {
+			return ErrTooOld // it could be the admin's own, and we can no longer tell
 		}
 		allowed := false
 		for _, t := range transitions[from] {
@@ -55,11 +58,13 @@ func (s *Store) Review(ctx context.Context, admin User, id, to, note string) ([]
 			told = append(told, *reporter)
 		}
 		if from == "pending" && to == "verified" {
+			// Blurred, so that following many small areas can't locate a report. The
+			// extra 1.5 km makes up for the blur: better one alert too many.
 			rows, err := tx.Query(ctx, `
 				SELECT DISTINCT a.user_id FROM alert_areas a JOIN incidents i ON i.id=$1
 				WHERE i.lat IS NOT NULL AND a.user_id IS DISTINCT FROM i.reported_by
 				  AND severity_rank(i.severity) >= severity_rank(a.min_severity)
-				  AND distance_km(a.lat, a.lng, i.lat, i.lng) <= a.radius_km`, id)
+				  AND distance_km(a.lat, a.lng, i.public_lat, i.public_lng) <= a.radius_km + 1.5`, id)
 			if err != nil {
 				return err
 			}
