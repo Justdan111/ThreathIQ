@@ -8,29 +8,37 @@ import (
 )
 
 type User struct {
-	ID            string     `json:"id"`
-	Name          string     `json:"name"`
-	Email         string     `json:"email"`
-	Organization  string     `json:"organization"`
-	Phone         string     `json:"phone"`
-	Role          string     `json:"role"`
-	EmailVerified bool       `json:"emailVerified"`
-	CreatedAt     time.Time  `json:"createdAt"`
-	PasswordHash  string     `json:"-"`
-	TokenVersion  int        `json:"-"`
-	LockedUntil   *time.Time `json:"-"`
+	ID              string     `json:"id"`
+	Name            string     `json:"name"`
+	Email           string     `json:"email"`
+	Organization    string     `json:"organization"`
+	Phone           string     `json:"phone"`
+	Role            string     `json:"role"`
+	EmailVerified   bool       `json:"emailVerified"`
+	CreatedAt       time.Time  `json:"createdAt"`
+	PasswordHash    string     `json:"-"`
+	TokenVersion    int        `json:"-"`
+	LockedUntil     *time.Time `json:"-"`
+	TwoStep         bool       `json:"twoStep"`
+	TOTPSecret      []byte     `json:"-"` // encrypted
+	TOTPPending     []byte     `json:"-"`
+	TOTPLockedUntil *time.Time `json:"-"`
+	// AdminPaused is set on each request, not stored: in production an admin
+	// has no admin powers until two-step sign-in is on.
+	AdminPaused bool `json:"adminPaused"`
 }
 
 // Admin reports whether the user may review incidents and see reporters. An
 // unverified address might belong to someone else, so it never counts.
-func (u User) Admin() bool { return u.Role == "admin" && u.EmailVerified }
+func (u User) Admin() bool { return u.Role == "admin" && u.EmailVerified && !u.AdminPaused }
 
-const userCols = `id, name, email, organization, phone, role, email_verified, created_at, password_hash, token_version, locked_until`
+const userCols = `id, name, email, organization, phone, role, email_verified, created_at, password_hash, token_version, locked_until, totp_secret, totp_pending, totp_locked_until`
 
 func scanUser(row pgx.Row) (User, error) {
 	var u User
 	err := row.Scan(&u.ID, &u.Name, &u.Email, &u.Organization, &u.Phone, &u.Role,
-		&u.EmailVerified, &u.CreatedAt, &u.PasswordHash, &u.TokenVersion, &u.LockedUntil)
+		&u.EmailVerified, &u.CreatedAt, &u.PasswordHash, &u.TokenVersion, &u.LockedUntil, &u.TOTPSecret, &u.TOTPPending, &u.TOTPLockedUntil)
+	u.TwoStep = len(u.TOTPSecret) > 0
 	return u, notFound(err)
 }
 
@@ -69,11 +77,14 @@ func (s *Store) LoginFailed(ctx context.Context, id string) error {
 }
 
 func (s *Store) LoginSucceeded(ctx context.Context, id string) error {
-	_, err := s.pool.Exec(ctx, `UPDATE users SET failed_logins=0, locked_until=NULL WHERE id=$1 AND (failed_logins>0 OR locked_until IS NOT NULL)`, id)
+	_, err := s.pool.Exec(ctx, `UPDATE users SET failed_logins=0, locked_until=NULL, totp_failures=0, totp_locked_until=NULL
+		WHERE id=$1 AND (failed_logins>0 OR locked_until IS NOT NULL OR totp_failures>0 OR totp_locked_until IS NOT NULL)`, id)
 	return err
 }
 
-// SetPassword also revokes every session issued before the change.
+// SetPassword also revokes every session issued before the change. It leaves the
+// count of wrong two-step codes alone: otherwise someone who controls the email
+// could keep resetting the password to get more guesses.
 func (s *Store) SetPassword(ctx context.Context, id, hash string) (User, error) {
 	return scanUser(s.pool.QueryRow(ctx, `UPDATE users SET password_hash=$2, token_version=token_version+1,
 		failed_logins=0, locked_until=NULL WHERE id=$1 RETURNING `+userCols, id, hash))

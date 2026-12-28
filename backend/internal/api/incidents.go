@@ -1,15 +1,21 @@
 package api
 
 import (
+	"encoding/json"
+	"errors"
+	"fmt"
 	_ "image/png" // PNG uploads are decoded, then stored as JPEG
 	"math"
+	"mime/multipart"
 	"net/http"
+	"os"
 	"slices"
 	"strconv"
 	"strings"
 
 	"github.com/go-chi/chi/v5"
 
+	"github.com/Justdan111/ThreathIQ/backend/internal/live"
 	"github.com/Justdan111/ThreathIQ/backend/internal/store"
 )
 
@@ -17,6 +23,12 @@ var (
 	categories = []string{"accident", "suspicious", "assault", "theft", "hazard", "closure", "natural", "other"}
 	severities = []string{"low", "medium", "high", "critical"}
 	statuses   = []string{"pending", "verified", "rejected", "resolved"}
+)
+
+const (
+	maxUpload = 50 << 20
+	maxPhotos = 6
+	maxPixels = 40_000_000
 )
 
 func intParam(r *http.Request, name string, fallback, lo, hi int) int {
@@ -80,9 +92,34 @@ type incidentInput struct {
 	Anonymous                                        bool
 }
 
+// readIncident accepts JSON, or multipart form data when there are photos.
+func readIncident(w http.ResponseWriter, r *http.Request) (in incidentInput, files []*multipart.FileHeader, done bool) {
+	if !strings.HasPrefix(r.Header.Get("Content-Type"), "multipart/form-data") {
+		return in, nil, readJSON(w, r, &in)
+	}
+	r.Body = http.MaxBytesReader(w, r.Body, maxUpload)
+	if err := r.ParseMultipartForm(8 << 20); err != nil {
+		if tooBig := (*http.MaxBytesError)(nil); errors.As(err, &tooBig) {
+			fail(w, http.StatusRequestEntityTooLarge, "TOO_LARGE", "Photos can total 50 MB at most.")
+		} else {
+			fail(w, http.StatusBadRequest, "BAD_REQUEST", "The form data couldn't be read.")
+		}
+		return in, nil, false
+	}
+	// The non-file fields travel as one JSON part, so both forms share a decoder.
+	if err := json.Unmarshal([]byte(r.FormValue("report")), &in); err != nil {
+		fail(w, http.StatusBadRequest, "BAD_REQUEST", `The "report" field must be JSON.`)
+		return in, nil, false
+	}
+	return in, r.MultipartForm.File["evidence"], true
+}
+
 func (a *API) createIncident(w http.ResponseWriter, r *http.Request) {
-	var in incidentInput
-	if !readJSON(w, r, &in) {
+	in, files, done := readIncident(w, r)
+	if r.MultipartForm != nil {
+		defer r.MultipartForm.RemoveAll()
+	}
+	if !done {
 		return
 	}
 	f := map[string]string{}
@@ -98,6 +135,9 @@ func (a *API) createIncident(w http.ResponseWriter, r *http.Request) {
 	if (in.Lat == nil) != (in.Lng == nil) || (in.Lat != nil && !validPoint(*in.Lat, *in.Lng)) {
 		f["location"] = "The map position isn't valid."
 	}
+	if len(files) > maxPhotos {
+		f["evidence"] = fmt.Sprintf("Add up to %d photos.", maxPhotos)
+	}
 	if len(f) > 0 {
 		invalid(w, f)
 		return
@@ -107,13 +147,38 @@ func (a *API) createIncident(w http.ResponseWriter, r *http.Request) {
 		tooMany(w, r)
 		return
 	}
-	id, err := a.store.CreateIncident(r.Context(), u, store.NewIncident{Category: in.Category, Title: in.Title,
+
+	var photos []store.Photo
+	saved := false
+	defer func() {
+		if !saved {
+			for _, p := range photos {
+				os.Remove(a.photoPath(p.ID))
+			}
+		}
+	}()
+	for _, fh := range files {
+		p, err := a.savePhoto(fh)
+		if errors.Is(err, errPhoto) {
+			invalid(w, map[string]string{"evidence": fh.Filename + " isn't a JPEG or PNG we can read, or is too large."})
+			return
+		}
+		if err != nil {
+			failErr(w, r, err)
+			return
+		}
+		photos = append(photos, p)
+	}
+	id, told, err := a.store.CreateIncident(r.Context(), u, store.NewIncident{Category: in.Category, Title: in.Title,
 		Description: in.Description, Location: in.Location, Severity: in.Severity, Lat: in.Lat, Lng: in.Lng,
-		Anonymous: in.Anonymous})
+		Anonymous: in.Anonymous, Photos: photos})
 	if err != nil {
 		failErr(w, r, err)
 		return
 	}
+	saved = true
+	a.hub.Broadcast(live.Event{Kind: "incident", ID: id})
+	a.hub.SendTo(told, live.Event{Kind: "notification"})
 	i, err := a.store.Incident(r.Context(), u, id)
 	if err != nil {
 		failErr(w, r, err)

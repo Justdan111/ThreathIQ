@@ -1,226 +1,137 @@
-'use client';
+"use client";
 
-import React, { useState } from 'react';
-import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
-import { Eye, EyeOff, User, Lock } from 'lucide-react';
+import { useQueryClient } from "@tanstack/react-query";
+import { Trash2 } from "lucide-react";
+import { useRouter } from "next/navigation";
+import { useState } from "react";
+import { toast } from "sonner";
+import { Field, NativeSelect, Notice, PageHeader, Panel, PasswordInput, QueryState, SubmitButton } from "@/components/common";
+import { TwoStep } from "@/components/two-step";
+import { LocationPicker } from "@/components/location-picker";
+import type { Point } from "@/components/map-view";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { api, ApiError, type User } from "@/lib/api";
+import { plural, SEVERITIES, severityLabel } from "@/lib/labels";
+import { useAction, useAreas, useMe } from "@/lib/queries";
+import { useForm } from "@/lib/use-form";
 
 export default function SettingsPage() {
-  const [showCurrentPassword, setShowCurrentPassword] = useState(false);
-  const [showNewPassword, setShowNewPassword] = useState(false);
-
-  const [profile, setProfile] = useState({
-    fullName: 'Adamu Musa',
-    email: 'adamu@example.com',
-    phone: '+234 801 234 5678',
-    organization: 'Wuse Community Watch',
-    role: 'Resident',
-  });
-
-  const [passwords, setPasswords] = useState({
-    current: '',
-    newPassword: '',
-    confirm: '',
-  });
-
-  const [profileSaved, setProfileSaved] = useState(false);
-  const [passwordSaved, setPasswordSaved] = useState(false);
-
-  const handleProfileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    setProfile(prev => ({ ...prev, [e.target.name]: e.target.value }));
-    setProfileSaved(false);
-  };
-
-  const handlePasswordChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    setPasswords(prev => ({ ...prev, [e.target.name]: e.target.value }));
-    setPasswordSaved(false);
-  };
-
-  const handleSaveProfile = (e: React.FormEvent) => {
-    e.preventDefault();
-    console.log('Profile saved:', profile);
-    setProfileSaved(true);
-    setTimeout(() => setProfileSaved(false), 3000);
-  };
-
-  const handleChangePassword = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (passwords.newPassword !== passwords.confirm) {
-      alert('Passwords do not match');
-      return;
-    }
-    console.log('Password changed');
-    setPasswords({ current: '', newPassword: '', confirm: '' });
-    setPasswordSaved(true);
-    setTimeout(() => setPasswordSaved(false), 3000);
-  };
-
+  const me = useMe().data;
+  if (!me) return null;
   return (
-    <div className="max-w-3xl space-y-8 pb-12">
-      {/* Header */}
-      <div>
-        <h1 className="text-3xl font-bold text-foreground">Settings</h1>
-        <p className="text-muted-foreground mt-1">Manage your profile and account security</p>
-      </div>
-
-      {/* Profile Section */}
-      <form onSubmit={handleSaveProfile} className="glass-card p-6 md:p-8 space-y-6 border border-border rounded-lg">
-        <div className="flex items-center gap-3 border-b border-border pb-4">
-          <User className="w-5 h-5 text-primary" />
-          <h2 className="text-lg font-semibold text-foreground">Profile Information</h2>
-        </div>
-
-        {/* Avatar placeholder */}
-        <div className="flex items-center gap-4">
-          <div className="w-16 h-16 rounded-full bg-linear-to-br from-primary to-accent flex items-center justify-center text-xl font-bold text-primary-foreground">
-            {profile.fullName
-              .split(' ')
-              .map(n => n[0])
-              .join('')
-              .slice(0, 2)}
-          </div>
-          <div>
-            <p className="text-foreground font-medium">{profile.fullName}</p>
-            <p className="text-sm text-muted-foreground">{profile.role}</p>
-          </div>
-        </div>
-
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-          <div className="space-y-2">
-            <label className="block text-sm font-medium text-foreground">Full Name</label>
-            <Input
-              name="fullName"
-              value={profile.fullName}
-              onChange={handleProfileChange}
-              className="bg-card border-border text-foreground placeholder:text-muted-foreground"
-            />
-          </div>
-          <div className="space-y-2">
-            <label className="block text-sm font-medium text-foreground">Email Address</label>
-            <Input
-              name="email"
-              type="email"
-              value={profile.email}
-              onChange={handleProfileChange}
-              className="bg-card border-border text-foreground placeholder:text-muted-foreground"
-            />
-          </div>
-          <div className="space-y-2">
-            <label className="block text-sm font-medium text-foreground">Phone Number</label>
-            <Input
-              name="phone"
-              value={profile.phone}
-              onChange={handleProfileChange}
-              className="bg-card border-border text-foreground placeholder:text-muted-foreground"
-            />
-          </div>
-          <div className="space-y-2">
-            <label className="block text-sm font-medium text-foreground">Organization</label>
-            <Input
-              name="organization"
-              value={profile.organization}
-              onChange={handleProfileChange}
-              className="bg-card border-border text-foreground placeholder:text-muted-foreground"
-            />
-          </div>
-        </div>
-
-        <div className="flex items-center gap-3 pt-2">
-          <Button type="submit" className="bg-primary hover:bg-primary/90 text-primary-foreground gap-2">
-            Save Changes
-          </Button>
-          {profileSaved && (
-            <span className="text-sm text-green-400 font-medium">Profile updated!</span>
-          )}
-        </div>
-      </form>
-
-      {/* Password Section */}
-      <form onSubmit={handleChangePassword} className="glass-card p-6 md:p-8 space-y-6 border border-border rounded-lg">
-        <div className="flex items-center gap-3 border-b border-border pb-4">
-          <Lock className="w-5 h-5 text-primary" />
-          <h2 className="text-lg font-semibold text-foreground">Change Password</h2>
-        </div>
-
-        <div className="space-y-5">
-          <div className="space-y-2">
-            <label className="block text-sm font-medium text-foreground">Current Password</label>
-            <div className="relative">
-              <Input
-                name="current"
-                type={showCurrentPassword ? 'text' : 'password'}
-                placeholder="Enter current password"
-                value={passwords.current}
-                onChange={handlePasswordChange}
-                className="bg-card border-border text-foreground placeholder:text-muted-foreground pr-10"
-              />
-              <button
-                type="button"
-                onClick={() => setShowCurrentPassword(!showCurrentPassword)}
-                className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground/70 hover:text-primary"
-              >
-                {showCurrentPassword ? <EyeOff className="w-5 h-5" /> : <Eye className="w-5 h-5" />}
-              </button>
-            </div>
-          </div>
-
-          <div className="space-y-2">
-            <label className="block text-sm font-medium text-foreground">New Password</label>
-            <div className="relative">
-              <Input
-                name="newPassword"
-                type={showNewPassword ? 'text' : 'password'}
-                placeholder="Enter new password"
-                value={passwords.newPassword}
-                onChange={handlePasswordChange}
-                className="bg-card border-border text-foreground placeholder:text-muted-foreground pr-10"
-              />
-              <button
-                type="button"
-                onClick={() => setShowNewPassword(!showNewPassword)}
-                className="absolute right-3 top-1/2 -translate-y-1/2 text-muted-foreground/70 hover:text-primary"
-              >
-                {showNewPassword ? <EyeOff className="w-5 h-5" /> : <Eye className="w-5 h-5" />}
-              </button>
-            </div>
-            <p className="text-xs text-muted-foreground/70">Minimum 12 characters with uppercase, number, and special character</p>
-          </div>
-
-          <div className="space-y-2">
-            <label className="block text-sm font-medium text-foreground">Confirm New Password</label>
-            <Input
-              name="confirm"
-              type="password"
-              placeholder="Re-enter new password"
-              value={passwords.confirm}
-              onChange={handlePasswordChange}
-              className="bg-card border-border text-foreground placeholder:text-muted-foreground"
-            />
-          </div>
-        </div>
-
-        <div className="flex items-center gap-3 pt-2">
-          <Button type="submit" className="bg-primary hover:bg-primary/90 text-primary-foreground gap-2">
-          </Button>
-          {passwordSaved && (
-            <span className="text-sm text-green-400 font-medium">Password updated!</span>
-          )}
-        </div>
-      </form>
-
-      {/* Danger Zone */}
-      <div className="glass-card p-6 md:p-8 space-y-4 border border-red-500/30 rounded-lg">
-        <h2 className="text-lg font-semibold text-red-400">Danger Zone</h2>
-        <p className="text-sm text-muted-foreground">
-          Permanently delete your account and all associated data. This action cannot be undone.
-        </p>
-        <Button
-          type="button"
-          className="bg-transparent border border-red-500/50 text-red-400 hover:bg-red-500/10"
-        >
-          Delete Account
-        </Button>
-      </div>
+    <div className="mx-auto max-w-2xl space-y-6">
+      <PageHeader title="Settings" />
+      <Profile me={me} /><Areas /><Password /><TwoStep me={me} /><DeleteAccount />
     </div>
+  );
+}
+
+function Profile({ me }: { me: User }) {
+  const client = useQueryClient();
+  const form = useForm(async (d) => {
+    client.setQueryData(["me"], await api<User>("/me", { method: "PATCH", body: d }));
+    toast.success("Profile saved");
+  });
+  return (
+    <Panel title="Profile">
+      <form {...form.bind} className="space-y-5">
+        {form.message && <Notice tone="error">{form.message}</Notice>}
+        <Field label="Full name" error={form.fields.name}>{(p) => <Input {...p} name="name" defaultValue={me.name} autoComplete="name" />}</Field>
+        <Field label="Community or organization" error={form.fields.organization}>{(p) => <Input {...p} name="organization" defaultValue={me.organization} />}</Field>
+        <Field label="Phone (optional)" error={form.fields.phone} hint="Never shown to other people.">{(p) => <Input {...p} name="phone" type="tel" defaultValue={me.phone} autoComplete="tel" />}</Field>
+        <p className="text-sm text-muted-foreground">Signed in as {me.email}.</p>
+        <SubmitButton size="default" pending={form.pending}>Save profile</SubmitButton>
+      </form>
+    </Panel>
+  );
+}
+
+function Areas() {
+  const query = useAreas();
+  const [adding, setAdding] = useState(false);
+  const [pin, setPin] = useState<Point | null>(null);
+  const [radius, setRadius] = useState(5);
+  const client = useQueryClient();
+  const remove = useAction((id: string) => api(`/alert-areas/${id}`, { method: "DELETE" }), ["areas"], "Area removed");
+  const form = useForm(async (d) => {
+    if (!pin) throw new ApiError("Tap the map to choose the centre of the area.", 422);
+    await api("/alert-areas", { method: "POST", body: { label: d.label, minSeverity: d.minSeverity, radiusKm: radius, ...pin } });
+    await client.invalidateQueries({ queryKey: ["areas"] });
+    toast.success("Area saved");
+    setAdding(false);
+    setPin(null);
+  });
+  return (
+    <Panel title="Areas you follow" action={!adding && <Button size="sm" variant="outline" onClick={() => setAdding(true)}>Add area</Button>}>
+      <div id="areas" className="scroll-mt-24 space-y-4">
+        <p className="text-sm text-muted-foreground">You get a notification when an admin verifies an incident in one of these areas, or a weather warning covers it. Only you can see them.</p>
+        <QueryState query={query} rows={1}>
+          <ul className="divide-y">
+            {query.data?.map((a) => (
+              <li key={a.id} className="flex items-center justify-between gap-3 py-2.5">
+                <div><p className="font-semibold">{a.label}</p><p className="text-sm text-muted-foreground">Within {a.radiusKm} km, {severityLabel[a.minSeverity].toLowerCase()} severity and above</p></div>
+                <Button variant="ghost" size="icon" aria-label={`Stop following ${a.label}`} disabled={remove.isPending} onClick={() => remove.mutate(a.id)}><Trash2 /></Button>
+              </li>
+            ))}
+          </ul>
+        </QueryState>
+        {adding && (
+          <form {...form.bind} className="space-y-5 border-t pt-5">
+            {form.message && <Notice tone="error">{form.message}</Notice>}
+            <LocationPicker value={pin} onChange={setPin} radiusKm={radius} />
+            <Field label={`Radius: ${plural(radius, "kilometre")}`}>{(p) => <input {...p} type="range" min={1} max={50} value={radius} onChange={(e) => setRadius(Number(e.target.value))} className="h-8 w-full accent-primary" />}</Field>
+            <Field label="Name" error={form.fields.label}>{(p) => <Input {...p} name="label" placeholder="Home" maxLength={60} />}</Field>
+            <Field label="Tell me about">{(p) => <NativeSelect {...p} name="minSeverity" defaultValue="medium" className="w-full">{[...SEVERITIES].reverse().map((s) => <option key={s} value={s}>{s === "low" ? "Everything" : s === "critical" ? "Critical only" : `${severityLabel[s]} and above`}</option>)}</NativeSelect>}</Field>
+            <div className="flex gap-2"><SubmitButton size="default" pending={form.pending}>Save area</SubmitButton><Button type="button" variant="ghost" onClick={() => setAdding(false)}>Cancel</Button></div>
+          </form>
+        )}
+      </div>
+    </Panel>
+  );
+}
+
+function Password() {
+  const [version, setVersion] = useState(0); // remounting clears the fields
+  const form = useForm(async (d) => {
+    if (d.newPassword !== d.confirm) throw new ApiError("", 422, "", { confirm: "The passwords don't match." });
+    await api("/me/password", { method: "POST", body: { currentPassword: d.currentPassword, newPassword: d.newPassword } });
+    toast.success("Password changed. Other devices are signed out.");
+    setVersion((v) => v + 1);
+  });
+  const f = form.fields;
+  return (
+    <Panel title="Password">
+      <form key={version} {...form.bind} className="space-y-5">
+        {form.message && <Notice tone="error">{form.message}</Notice>}
+        <Field label="Current password" error={f.currentPassword}>{(p) => <PasswordInput {...p} name="currentPassword" autoComplete="current-password" required />}</Field>
+        <Field label="New password" error={f.newPassword} hint="At least 12 characters, with an uppercase letter, a number and a symbol.">{(p) => <PasswordInput {...p} name="newPassword" autoComplete="new-password" required />}</Field>
+        <Field label="Repeat new password" error={f.confirm}>{(p) => <PasswordInput {...p} name="confirm" autoComplete="new-password" required />}</Field>
+        <SubmitButton size="default" pending={form.pending}>Change password</SubmitButton>
+      </form>
+    </Panel>
+  );
+}
+
+function DeleteAccount() {
+  const [open, setOpen] = useState(false);
+  const router = useRouter();
+  const client = useQueryClient();
+  const form = useForm(async (d) => {
+    await api("/me", { method: "DELETE", body: d });
+    router.push("/");
+    client.clear();
+  });
+  return (
+    <Panel title="Delete account">
+      <p className="mb-4 text-sm text-muted-foreground">This removes your profile, comments, confirmations and areas for good. Incidents you reported stay, without your name.</p>
+      {open ? (
+        <form {...form.bind} className="space-y-4">
+          {form.message && <Notice tone="error">{form.message}</Notice>}
+          <Field label="Enter your password to confirm" error={form.fields.password}>{(p) => <PasswordInput {...p} name="password" autoComplete="current-password" required />}</Field>
+          <div className="flex gap-2"><SubmitButton size="default" variant="destructive" pending={form.pending}>Delete my account</SubmitButton><Button type="button" variant="ghost" onClick={() => setOpen(false)}>Cancel</Button></div>
+        </form>
+      ) : <Button variant="outline" onClick={() => setOpen(true)}>Delete account…</Button>}
+    </Panel>
   );
 }

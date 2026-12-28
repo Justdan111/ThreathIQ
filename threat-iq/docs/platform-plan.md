@@ -44,14 +44,33 @@ system does not meet, or exposing who reported a crime.
 ## Phases
 
 - [x] **1. API core:** auth, incidents, dashboard, migrations, tests
-- [ ] **2. API community:** confirm/flag, comments, moderation, alert areas,
+- [x] **2. API community:** confirm/flag, comments, moderation, alert areas,
       notifications, analytics, evidence, live events
-- [ ] **3. Web foundation and MVP:** upgrades, design system, auth, dashboard,
+- [x] **3. Web foundation and MVP:** upgrades, design system, auth, dashboard,
       feed, detail, report, landing page
-- [ ] **4. Web expansion:** map, notifications, community feedback,
+- [x] **4. Web expansion:** map, notifications, community feedback,
       analytics, admin review, settings
-- [ ] **5. Later, needs decisions or accounts:** production email, object storage,
+- [x] **5. Security:** two-step sign-in (required for admins in production), sealed
+      reporter names, activity log, strict content policy, checks on every PR
+- [x] **6. Official alerts:** weather and disaster warnings, agency news
+- [x] **7. Privacy:** blurred public locations; photos, exact positions and
+      anonymous reporter links deleted after 90 days
+- [ ] **8. Later, needs decisions or accounts:** production email, object storage,
       deployment, LLM-assisted triage, SMS/USSD/WhatsApp intake, push alerts
+
+## Recommended next, in order
+
+1. **Data protection review** under the Nigeria Data Protection Act with a local
+   professional, before real reports are collected.
+2. **Agreements with agencies.** Ask the police and state emergency agencies for a
+   contact who can confirm alerts, or a feed.
+3. **WhatsApp or SMS reporting and push alerts,** for people who won't open an app.
+4. **Hausa, Yoruba, Igbo and Pidgin.** NiMet already publishes warnings in Hausa.
+5. **Browser tests** for sign-in, reporting and review.
+
+Left out on purpose: the Federal Fire Service feed (hacked and full of casino spam
+in December 2026) and ReliefWeb (asks robots not to read its feeds; its API needs
+an approved app name).
 
 ## Design rules (from the apple-design skill)
 

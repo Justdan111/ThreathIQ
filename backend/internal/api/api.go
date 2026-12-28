@@ -15,20 +15,23 @@ import (
 	"github.com/go-chi/httprate"
 
 	"github.com/Justdan111/ThreathIQ/backend/internal/config"
+	"github.com/Justdan111/ThreathIQ/backend/internal/live"
 	"github.com/Justdan111/ThreathIQ/backend/internal/mail"
 	"github.com/Justdan111/ThreathIQ/backend/internal/store"
 )
 
 type API struct {
-	cfg   config.Config
-	store *store.Store
-	mail  mail.Sender
+	cfg    config.Config
+	store  *store.Store
+	mail   mail.Sender
+	hub    *live.Hub
+	decode chan struct{} // limits how many images are held in memory at once
 
 	emailLimit, reportLimit *httprate.RateLimiter
 }
 
-func New(cfg config.Config, st *store.Store, m mail.Sender) *API {
-	return &API{cfg: cfg, store: st, mail: m,
+func New(cfg config.Config, st *store.Store, m mail.Sender, hub *live.Hub) *API {
+	return &API{cfg: cfg, store: st, mail: m, hub: hub, decode: make(chan struct{}, 2),
 		emailLimit:  httprate.NewRateLimiter(5, time.Hour),
 		reportLimit: httprate.NewRateLimiter(20, time.Hour)}
 }
@@ -77,15 +80,44 @@ func (a *API) Handler() (http.Handler, error) {
 			r.Delete("/me", a.deleteMe)
 			r.Post("/me/password", a.changePassword)
 			r.Post("/me/verification", a.resendVerification)
+			r.Post("/me/two-step", a.startTwoStep)
+			r.Post("/me/two-step/enable", a.enableTwoStep)
+			r.Post("/me/two-step/disable", a.disableTwoStep)
+			r.Get("/events", a.events)
 
 			r.Get("/incidents", a.listIncidents)
+			r.Get("/incidents/map", a.mapPoints)
+			r.Get("/incidents/nearby", a.nearby)
 			r.Get("/incidents/{id}", a.getIncident)
+			r.Get("/incidents/{id}/comments", a.listComments)
+			r.Get("/evidence/{id}", a.getEvidence)
 
 			r.Get("/dashboard/stats", a.stats)
+			r.Get("/analytics", a.analytics)
+			r.Get("/community/contributors", a.contributors)
+
+			r.Get("/updates", a.updates)
+			r.Get("/notifications", a.notifications)
+			r.Post("/notifications/read", a.markRead)
+			r.Get("/alert-areas", a.listAreas)
+			r.Post("/alert-areas", a.addArea)
+			r.Delete("/alert-areas/{id}", a.deleteArea)
 
 			r.Group(func(r chi.Router) {
 				r.Use(requireVerifiedEmail)
 				r.Post("/incidents", a.createIncident)
+				r.Put("/incidents/{id}/vote", a.vote)
+				r.Post("/incidents/{id}/comments", a.addComment)
+				r.Delete("/comments/{id}", a.deleteComment)
+			})
+			r.Group(func(r chi.Router) {
+				r.Use(requireAdmin)
+				r.Post("/incidents/{id}/review", a.review)
+				r.Post("/incidents/{id}/reporter", a.reporter)
+				r.Get("/admin/audit", a.auditLog)
+				r.Get("/admin/updates", a.updatesToReview)
+				r.Post("/admin/updates", a.postUpdate)
+				r.Post("/admin/updates/{id}", a.decideUpdate)
 			})
 		})
 	})
@@ -129,8 +161,20 @@ func failErr(w http.ResponseWriter, r *http.Request, err error) {
 		fail(w, http.StatusNotFound, "NOT_FOUND", "Not found.")
 	case errors.Is(err, store.ErrEmailExists):
 		fail(w, http.StatusConflict, "EMAIL_EXISTS", "That email is already registered.")
+	case errors.Is(err, store.ErrOwnReport):
+		fail(w, http.StatusForbidden, "OWN_REPORT", "You can't do this on your own report.")
+	case errors.Is(err, store.ErrTooOld):
+		fail(w, http.StatusConflict, "TOO_OLD", "This report is too old for that. Its sensitive details have been deleted.")
+	case errors.Is(err, store.ErrState):
+		fail(w, http.StatusConflict, "INVALID_STATE", "The report's status has changed, so this no longer applies.")
+	case errors.Is(err, store.ErrTwoStepOn):
+		fail(w, http.StatusConflict, "INVALID_STATE", "Two-step sign-in is already on.")
+	case errors.Is(err, store.ErrDuplicate):
+		fail(w, http.StatusConflict, "DUPLICATE", "That page has already been posted.")
 	case errors.Is(err, store.ErrLastAdmin):
 		fail(w, http.StatusConflict, "LAST_ADMIN", "Make someone else an admin first.")
+	case errors.Is(err, store.ErrLimit):
+		fail(w, http.StatusConflict, "LIMIT_REACHED", "You can follow up to 10 areas.")
 	default:
 		if r.Context().Err() == nil {
 			slog.Error("request failed", "path", r.URL.Path, "err", err, "request", middleware.GetReqID(r.Context()))

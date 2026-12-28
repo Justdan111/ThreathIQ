@@ -42,7 +42,7 @@ func (s *Store) Stats(ctx context.Context, viewer User) (Stats, error) {
 			(SELECT count(*) FROM v), (SELECT count(*) FROM v WHERE cur), (SELECT count(*) FROM v WHERE prev),
 			-- An area is a grid square of about 11 km with two or more serious active incidents.
 			(SELECT count(*) FROM (SELECT 1 FROM i WHERE lat IS NOT NULL AND status<>'resolved' AND severity IN ('high','critical')
-				AND created_at > now() - interval '30 days' GROUP BY round(lat::numeric,1), round(lng::numeric,1) HAVING count(*) >= 2) a)`).
+				AND created_at > now() - interval '30 days' GROUP BY round(public_lat::numeric,1), round(public_lng::numeric,1) HAVING count(*) >= 2) a)`).
 		Scan(&active, &activeNow, &activePrev, &total, &totalNow, &totalPrev, &votes, &votesNow, &votesPrev, &areas)
 	if err != nil {
 		return out, err

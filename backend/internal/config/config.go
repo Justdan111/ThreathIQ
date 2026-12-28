@@ -18,6 +18,7 @@ type Config struct {
 	// the only cross-origin caller allowed to make changes with a cookie.
 	AppURL    string
 	UploadDir string
+	Feeds     bool // read official alerts from the internet
 	// ProxyHops is how many trusted proxies sit in front of the API. With 0 the
 	// socket address is the client; with n, the nth X-Forwarded-For from the right.
 	ProxyHops int
@@ -37,6 +38,7 @@ func Load() (Config, error) {
 		JWTSecret:   []byte(os.Getenv("JWT_SECRET")),
 		AppURL:      env("APP_URL", "http://localhost:3000"),
 		UploadDir:   env("UPLOAD_DIR", "./data/uploads"),
+		Feeds:       env("FEEDS", "on") != "off",
 		SMTPAddr:    os.Getenv("SMTP_ADDR"),
 		SMTPUser:    os.Getenv("SMTP_USER"),
 		SMTPPass:    os.Getenv("SMTP_PASS"),

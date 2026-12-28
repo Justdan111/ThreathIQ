@@ -24,35 +24,42 @@ type Photo struct {
 }
 
 type Incident struct {
-	ID            string     `json:"id"`
-	Category      string     `json:"category"`
-	Title         string     `json:"title"`
-	Description   string     `json:"description"`
-	Location      string     `json:"location"`
-	Lat           *float64   `json:"lat"`
-	Lng           *float64   `json:"lng"`
-	Severity      string     `json:"severity"`
-	Status        string     `json:"status"`
-	Verified      bool       `json:"verified"`
-	Confidence    int        `json:"confidence"`
-	Anonymous     bool       `json:"anonymous"`
-	ReviewNote    string     `json:"reviewNote"`
-	ReviewedAt    *time.Time `json:"reviewedAt"`
-	CreatedAt     time.Time  `json:"createdAt"`
-	UpdatedAt     time.Time  `json:"updatedAt"`
-	Confirmations int        `json:"confirmations"`
-	Flags         int        `json:"flags"`
-	Comments      int        `json:"comments"`
-	MyVote        *string    `json:"myVote"`
-	Mine          bool       `json:"mine"`
-	// ReportedBy is null when the report is anonymous to this viewer.
+	ID          string   `json:"id"`
+	Category    string   `json:"category"`
+	Title       string   `json:"title"`
+	Description string   `json:"description"`
+	Location    string   `json:"location"`
+	Lat         *float64 `json:"lat"`
+	Lng         *float64 `json:"lng"`
+	// Approximate means lat and lng are only within about a kilometre.
+	Approximate bool `json:"approximate"`
+	// DetailsRemoved means the report is old enough to have lost its photos and
+	// exact position; see package retention.
+	DetailsRemoved bool       `json:"detailsRemoved"`
+	Severity       string     `json:"severity"`
+	Status         string     `json:"status"`
+	Verified       bool       `json:"verified"`
+	Confidence     int        `json:"confidence"`
+	Anonymous      bool       `json:"anonymous"`
+	ReviewNote     string     `json:"reviewNote"`
+	ReviewedAt     *time.Time `json:"reviewedAt"`
+	CreatedAt      time.Time  `json:"createdAt"`
+	UpdatedAt      time.Time  `json:"updatedAt"`
+	Confirmations  int        `json:"confirmations"`
+	Flags          int        `json:"flags"`
+	Comments       int        `json:"comments"`
+	MyVote         *string    `json:"myVote"`
+	Mine           bool       `json:"mine"`
+	// ReportedBy is null on an anonymous report, even for admins: they have to
+	// ask through Reporter, which leaves a record.
 	ReportedBy *Person `json:"reportedBy"`
 	Evidence   []Photo `json:"evidence,omitempty"`
 }
 
 // $1 is always the viewer's id.
 const incidentSelect = `
-	SELECT i.id, i.category, i.title, i.description, i.location, i.lat, i.lng, i.severity, i.status, i.confidence,
+	SELECT i.id, i.category, i.title, i.description, i.location, i.lat, i.lng, i.public_lat, i.public_lng, i.redacted_at IS NOT NULL,
+		i.severity, i.status, i.confidence,
 		i.anonymous, i.review_note, i.reviewed_at, i.created_at, i.updated_at,
 		(SELECT count(*) FROM incident_votes v WHERE v.incident_id=i.id AND v.vote='confirm'),
 		(SELECT count(*) FROM incident_votes v WHERE v.incident_id=i.id AND v.vote='flag'),
@@ -72,14 +79,19 @@ func visible(viewer User) string {
 func scanIncident(row pgx.Row, viewer User) (Incident, error) {
 	var i Incident
 	var id, name, role *string
-	err := row.Scan(&i.ID, &i.Category, &i.Title, &i.Description, &i.Location, &i.Lat, &i.Lng, &i.Severity, &i.Status,
+	var lat, lng *float64 // blurred
+	err := row.Scan(&i.ID, &i.Category, &i.Title, &i.Description, &i.Location, &i.Lat, &i.Lng, &lat, &lng, &i.DetailsRemoved, &i.Severity, &i.Status,
 		&i.Confidence, &i.Anonymous, &i.ReviewNote, &i.ReviewedAt, &i.CreatedAt, &i.UpdatedAt, &i.Confirmations,
 		&i.Flags, &i.Comments, &i.MyVote, &i.Mine, &id, &name, &role)
 	if err != nil {
 		return i, notFound(err)
 	}
+	// Only the reporter and admins get the exact spot, which could be a home.
+	if lat != nil && (i.DetailsRemoved || (!i.Mine && !viewer.Admin())) {
+		i.Lat, i.Lng, i.Approximate = lat, lng, true
+	}
 	i.Verified = i.Status == "verified" || i.Status == "resolved"
-	if id != nil && (!i.Anonymous || i.Mine || viewer.Admin()) {
+	if id != nil && (!i.Anonymous || i.Mine) {
 		i.ReportedBy = &Person{*id, *name, *role}
 	}
 	return i, nil
@@ -159,11 +171,13 @@ type NewIncident struct {
 	Category, Title, Description, Location, Severity string
 	Lat, Lng                                         *float64
 	Anonymous                                        bool
+	Photos                                           []Photo
 }
 
-// CreateIncident stores a report and returns its id.
-func (s *Store) CreateIncident(ctx context.Context, reporter User, n NewIncident) (string, error) {
+// CreateIncident returns the new id and the admins notified, if any.
+func (s *Store) CreateIncident(ctx context.Context, reporter User, n NewIncident) (string, []string, error) {
 	id := NewID("inc")
+	var told []string
 	err := s.tx(ctx, func(tx pgx.Tx) error {
 		_, err := tx.Exec(ctx, `INSERT INTO incidents (id, category, title, description, location, lat, lng, severity, anonymous, reported_by)
 			VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)`,
@@ -171,12 +185,30 @@ func (s *Store) CreateIncident(ctx context.Context, reporter User, n NewIncident
 		if err != nil {
 			return err
 		}
+		for _, p := range n.Photos {
+			if _, err := tx.Exec(ctx, `INSERT INTO evidence (id, incident_id, width, height) VALUES ($1,$2,$3,$4)`, p.ID, id, p.Width, p.Height); err != nil {
+				return err
+			}
+		}
+		if n.Severity == "critical" {
+			rows, err := tx.Query(ctx, `SELECT id FROM users WHERE role='admin' AND id<>$1`, reporter.ID)
+			if err != nil {
+				return err
+			}
+			if told, err = pgx.CollectRows(rows, pgx.RowTo[string]); err != nil {
+				return err
+			}
+			if err := notify(ctx, tx, told, "moderation", "Critical report needs review", n.Title+" · "+n.Location, &id); err != nil {
+				return err
+			}
+		}
 		return rescore(ctx, tx, id)
 	})
-	return id, err
+	return id, told, err
 }
 
-// rescore recomputes confidence from what is stored.
+// rescore recomputes confidence from what is stored. Old reports keep their last
+// score, since the photos and reporter it was based on are gone.
 func rescore(ctx context.Context, tx pgx.Tx, id string) error {
 	var sig score.Signals
 	err := tx.QueryRow(ctx, `
@@ -193,6 +225,6 @@ func rescore(ctx context.Context, tx pgx.Tx, id string) error {
 	if err != nil {
 		return err
 	}
-	_, err = tx.Exec(ctx, `UPDATE incidents SET confidence=$2 WHERE id=$1`, id, score.Confidence(sig))
+	_, err = tx.Exec(ctx, `UPDATE incidents SET confidence=$2 WHERE id=$1 AND redacted_at IS NULL`, id, score.Confidence(sig))
 	return err
 }

@@ -1,270 +1,54 @@
-'use client';
+"use client";
 
-import { useState } from 'react';
-import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select';
-import { Search, Grid, List } from 'lucide-react';
+import { Plus, Search } from "lucide-react";
+import Link from "next/link";
+import { useDeferredValue, useState } from "react";
+import { IncidentRow, NativeSelect, PageHeader, QueryState } from "@/components/common";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { CATEGORIES, categoryLabel, plural, SEVERITIES, severityLabel } from "@/lib/labels";
+import { isAdmin } from "@/lib/api";
+import { useIncidents, useMe } from "@/lib/queries";
 
-const THREATS = [
-  {
-    id: '#INC-89422',
-    title: 'Traffic Accident on Ahmadu Bello Way',
-    description: 'Multi-vehicle collision reported on Ahmadu Bello Way near Wuse Market, Abuja. Emergency services on scene. Avoid area.',
-    location: 'Abuja - Ahmadu Bello Way, Wuse',
-    severity: 'CRITICAL',
-    type: 'ACCIDENT',
-    verified: true,
-    reports: 12,
-    confidence: '98%',
-    time: '2 mins ago'
-  },
-  {
-    id: '#INC-89419',
-    title: 'Suspicious Activity in Lekki',
-    description: 'Multiple reports of suspicious individuals near Lekki Phase 1 waterfront, Lagos. Police dispatched.',
-    location: 'Lagos - Lekki Phase 1',
-    severity: 'HIGH',
-    type: 'SUSPICIOUS',
-    verified: true,
-    reports: 8,
-    confidence: '89%',
-    time: '14 mins ago'
-  },
-  {
-    id: '#INC-89415',
-    title: 'Road Closure on Old Aba Road',
-    description: 'Old Aba Road in Port Harcourt closed for bridge maintenance. Use Ikwerre Road as alternate route.',
-    location: 'Port Harcourt - Old Aba Road',
-    severity: 'MEDIUM',
-    type: 'CLOSURE',
-    verified: true,
-    reports: 5,
-    confidence: '95%',
-    time: '42 mins ago'
-  },
-  {
-    id: '#INC-89410',
-    title: 'Robbery Alert in Maitama',
-    description: 'Armed robbery attempt reported along Aguiyi Ironsi Street, Maitama, Abuja. Security forces on patrol.',
-    location: 'Abuja - Maitama District',
-    severity: 'HIGH',
-    type: 'CRIME',
-    verified: true,
-    reports: 24,
-    confidence: '96%',
-    time: '1 hour ago'
-  },
-  {
-    id: '#INC-89405',
-    title: 'Flooding on Kano-Zaria Road',
-    description: 'Heavy flooding on Kano-Zaria expressway after overnight rains. Motorists warned to use alternate routes.',
-    location: 'Kano - Kano-Zaria Expressway',
-    severity: 'MEDIUM',
-    type: 'HAZARD',
-    verified: true,
-    reports: 31,
-    confidence: '92%',
-    time: '2 hours ago'
-  },
-];
+const START = { search: "", severity: "", category: "", status: "", sort: "newest", mine: "" };
 
-const getSeverityColor = (severity: string) => {
-  const colors: { [key: string]: string } = {
-    CRITICAL: 'threat-critical',
-    HIGH: 'threat-high',
-    MEDIUM: 'threat-medium',
-    LOW: 'threat-low',
-  };
-  return colors[severity] || 'threat-low';
-};
-
-export default function ThreatFeedPage() {
-  const [viewMode, setViewMode] = useState<'grid' | 'list'>('grid');
-  const [selectedSeverity, setSelectedSeverity] = useState('all');
-  const [searchQuery, setSearchQuery] = useState('');
-
-  const filteredThreats = THREATS.filter(threat => {
-    const matchesSeverity = selectedSeverity === 'all' || threat.severity === selectedSeverity;
-    const matchesSearch = threat.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
-                         threat.description.toLowerCase().includes(searchQuery.toLowerCase());
-    return matchesSeverity && matchesSearch;
-  });
-
+export default function IncidentsPage() {
+  const [filter, setFilter] = useState(START);
+  const admin = isAdmin(useMe().data);
+  const [page, setPage] = useState(1);
+  const search = useDeferredValue(filter.search);
+  const query = useIncidents({ ...filter, search, page: String(page), limit: "20" });
+  const set = (change: Partial<typeof START>) => { setFilter({ ...filter, ...change }); setPage(1); };
+  const filtered = Object.entries(filter).some(([k, v]) => k !== "sort" && v);
+  const { incidents = [], pagination } = query.data ?? {};
   return (
-    <div className="space-y-6">
-      {/* Header */}
-      <div>
-        <h1 className="text-4xl font-bold text-foreground">Incident Feed</h1>
-        <p className="text-muted-foreground mt-2">Real-time stream of community-reported safety incidents and alerts</p>
+    <>
+      <PageHeader title="Incidents" action={<Button asChild className="hidden md:inline-flex"><Link href="/threat/report"><Plus />Report incident</Link></Button>}>
+        Unverified reports haven&apos;t been checked by an admin yet.
+      </PageHeader>
+      <div className="mb-4 grid grid-cols-2 gap-2 lg:flex">
+        <div className="relative col-span-2 lg:flex-1">
+          <Search className="absolute left-3.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" aria-hidden />
+          <Input type="search" aria-label="Search incidents" placeholder="Search by title, details or place" value={filter.search} onChange={(e) => set({ search: e.target.value })} className="pl-10" />
+        </div>
+        <NativeSelect aria-label="Severity" value={filter.severity} onChange={(e) => set({ severity: e.target.value })}><option value="">Any severity</option>{SEVERITIES.map((s) => <option key={s} value={s}>{severityLabel[s]}</option>)}</NativeSelect>
+        <NativeSelect aria-label="Type" value={filter.category} onChange={(e) => set({ category: e.target.value })}><option value="">Any type</option>{CATEGORIES.map((c) => <option key={c} value={c}>{categoryLabel[c]}</option>)}</NativeSelect>
+        <NativeSelect aria-label="Status" value={filter.mine ? "mine" : filter.status} onChange={(e) => set(e.target.value === "mine" ? { mine: "true", status: "" } : { mine: "", status: e.target.value })}>
+          <option value="">Any status</option><option value="pending">Unverified</option><option value="verified">Verified</option><option value="resolved">Resolved</option>{admin && <option value="rejected">Rejected</option>}<option value="mine">My reports</option>
+        </NativeSelect>
+        <NativeSelect aria-label="Sort by" value={filter.sort} onChange={(e) => set({ sort: e.target.value })}><option value="newest">Newest first</option><option value="severity">Most severe first</option><option value="oldest">Oldest first</option></NativeSelect>
       </div>
-
-      {/* Filters */}
-      <div className="glass-card p-6">
-        <div className="flex flex-col md:flex-row gap-4 items-end">
-          {/* Search */}
-          <div className="flex-1">
-            <label className="block text-sm font-medium text-foreground mb-2">
-              Search Incidents
-            </label>
-            <div className="relative">
-              <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-muted-foreground/70" />
-              <Input
-                placeholder="Search by title, description, or location..."
-                value={searchQuery}
-                onChange={(e) => setSearchQuery(e.target.value)}
-                className="pl-10 bg-card border-border text-foreground placeholder:text-muted-foreground"
-              />
-            </div>
-          </div>
-
-          {/* Severity Filter */}
-          <div className="w-full md:w-48">
-            <label className="block text-sm font-medium text-foreground mb-2">
-              Severity Level
-            </label>
-            <Select value={selectedSeverity} onValueChange={setSelectedSeverity}>
-              <SelectTrigger className="bg-card border-border text-foreground">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent className="bg-card border-border">
-                <SelectItem value="all">All Levels</SelectItem>
-                <SelectItem value="CRITICAL">Critical</SelectItem>
-                <SelectItem value="HIGH">High</SelectItem>
-                <SelectItem value="MEDIUM">Medium</SelectItem>
-                <SelectItem value="LOW">Low</SelectItem>
-              </SelectContent>
-            </Select>
-          </div>
-
-          {/* View Toggle */}
-          <div className="flex gap-2 border border-border rounded-lg p-1">
-            <button
-              onClick={() => setViewMode('grid')}
-              className={`p-2 rounded transition-all ${
-                viewMode === 'grid'
-                  ? 'bg-primary text-primary-foreground'
-                  : 'text-muted-foreground hover:text-foreground'
-              }`}
-            >
-              <Grid className="w-5 h-5" />
-            </button>
-            <button
-              onClick={() => setViewMode('list')}
-              className={`p-2 rounded transition-all ${
-                viewMode === 'list'
-                  ? 'bg-primary text-primary-foreground'
-                  : 'text-muted-foreground hover:text-foreground'
-              }`}
-            >
-              <List className="w-5 h-5" />
-            </button>
-          </div>
-        </div>
-      </div>
-
-      {/* Threats Display */}
-      {viewMode === 'grid' ? (
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-          {filteredThreats.map(threat => (
-            <div key={threat.id} className="glass-card p-6 hover:border-primary/50 transition-all cursor-pointer group">
-              <div className="flex items-start justify-between mb-4">
-                <div className="flex-1">
-                  <div className="flex items-center gap-2 mb-2">
-                    <span className={getSeverityColor(threat.severity)}>
-                      {threat.severity}
-                    </span>
-                    {threat.verified && (
-                      <span className="px-2 py-1 rounded text-xs font-semibold bg-green-500/20 text-green-400">
-                        Verified
-                      </span>
-                    )}
-                  </div>
-                  <h3 className="text-lg font-semibold text-foreground group-hover:text-primary transition">
-                    {threat.title}
-                  </h3>
-                </div>
-                <div className="text-right">
-                  <div className="text-xs text-muted-foreground/70">{threat.time}</div>
-                  <div className="text-primary font-mono text-sm">{threat.id}</div>
-                </div>
-              </div>
-
-              <p className="text-muted-foreground text-sm mb-4 line-clamp-2">
-                {threat.description}
-              </p>
-
-              <div className="grid grid-cols-2 gap-4 mb-4">
-                <div>
-                  <p className="text-xs text-muted-foreground/70 mb-1">Location</p>
-                  <p className="text-sm text-foreground">{threat.location}</p>
-                </div>
-                <div>
-                  <p className="text-xs text-muted-foreground/70 mb-1">Confidence</p>
-                  <p className="text-sm text-foreground">{threat.confidence}</p>
-                </div>
-                <div>
-                  <p className="text-xs text-muted-foreground/70 mb-1">Type</p>
-                  <p className="text-sm text-foreground">{threat.type}</p>
-                </div>
-                <div>
-                  <p className="text-xs text-muted-foreground/70 mb-1">Community Reports</p>
-                  <p className="text-sm text-foreground">{threat.reports} reports</p>
-                </div>
-              </div>
-
-              <Button className="w-full bg-primary/20 hover:bg-primary text-primary hover:text-primary-foreground border border-primary/50">
-                View Details
-              </Button>
-            </div>
-          ))}
-        </div>
-      ) : (
-        <div className="glass-card overflow-hidden">
-          <table className="w-full">
-            <thead>
-              <tr className="border-b border-border">
-                <th className="text-left py-4 px-6 text-xs font-semibold text-muted-foreground/70 uppercase">Threat</th>
-                <th className="text-left py-4 px-6 text-xs font-semibold text-muted-foreground/70 uppercase">Type</th>
-                <th className="text-left py-4 px-6 text-xs font-semibold text-muted-foreground/70 uppercase">Location</th>
-                <th className="text-left py-4 px-6 text-xs font-semibold text-muted-foreground/70 uppercase">Severity</th>
-                <th className="text-left py-4 px-6 text-xs font-semibold text-muted-foreground/70 uppercase">Confidence</th>
-                <th className="text-left py-4 px-6 text-xs font-semibold text-muted-foreground/70 uppercase">Reports</th>
-              </tr>
-            </thead>
-            <tbody>
-              {filteredThreats.map(threat => (
-                <tr
-                  key={threat.id}
-                  className="border-b border-border hover:bg-card/50 transition cursor-pointer"
-                >
-                  <td className="py-4 px-6">
-                    <div>
-                      <div className="text-primary font-mono text-xs">{threat.id}</div>
-                      <div className="text-sm text-foreground font-medium">{threat.title}</div>
-                    </div>
-                  </td>
-                  <td className="py-4 px-6 text-sm text-muted-foreground">{threat.type}</td>
-                  <td className="py-4 px-6 text-sm text-muted-foreground">{threat.location}</td>
-                  <td className="py-4 px-6">
-                    <span className={getSeverityColor(threat.severity)}>
-                      {threat.severity}
-                    </span>
-                  </td>
-                  <td className="py-4 px-6 text-sm text-foreground">{threat.confidence}</td>
-                  <td className="py-4 px-6 text-sm text-foreground">{threat.reports}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-      )}
-    </div>
+      <QueryState query={query} rows={6} empty={query.data && incidents.length === 0 && (filtered ? <><p className="mb-3">No incidents match these filters.</p><Button variant="outline" onClick={() => set(START)}>Clear filters</Button></> : "No incidents have been reported yet.")}>
+        <p role="status" className="mb-2 text-sm text-muted-foreground">{plural(pagination?.total ?? 0, "incident")}</p>
+        <div className={`divide-y rounded-2xl border bg-card p-1.5 transition-opacity ${query.isPlaceholderData ? "opacity-60" : ""}`}>{incidents.map((i) => <IncidentRow key={i.id} incident={i} />)}</div>
+        {pagination && pagination.totalPages > 1 && (
+          <nav aria-label="Pages" className="mt-5 flex items-center justify-between">
+            <Button variant="outline" disabled={page <= 1} onClick={() => setPage(page - 1)}>Previous</Button>
+            <span className="text-sm text-muted-foreground">Page {page} of {pagination.totalPages}</span>
+            <Button variant="outline" disabled={page >= pagination.totalPages} onClick={() => setPage(page + 1)}>Next</Button>
+          </nav>
+        )}
+      </QueryState>
+    </>
   );
 }

@@ -1,0 +1,37 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<?xml-stylesheet type="text/xsl" href="https://cap-sources.s3.amazonaws.com/ng-nimet-en/alert-style.xsl" ?>
+<cap:alert xmlns:cap="urn:oasis:names:tc:emergency:cap:1.2">
+  <cap:identifier>urn:oid:2.49.0.1.566.0.2026.12.25.19.51.58</cap:identifier>
+  <cap:sender>cfo@nimet.gov.ng</cap:sender>
+  <cap:sent>2026-12-25T20:51:58+01:00</cap:sent>
+  <cap:status>Actual</cap:status>
+  <cap:msgType>Alert</cap:msgType>
+  <cap:scope>Public</cap:scope>
+  <cap:info>
+    <cap:language>en</cap:language>
+    <cap:category>Met</cap:category>
+    <cap:event>Heat Stress</cap:event>
+    <cap:responseType>Prepare</cap:responseType>
+    <cap:urgency>Expected</cap:urgency>
+    <cap:severity>Moderate</cap:severity>
+    <cap:certainty>Observed</cap:certainty>
+    <cap:eventCode>
+      <cap:valueName>OET:v1.2</cap:valueName>
+      <cap:value>OET-098</cap:value>
+    </cap:eventCode>
+    <cap:onset>2026-12-26T10:00:00+01:00</cap:onset>
+    <cap:expires>2026-12-27T09:00:00+01:00</cap:expires>
+    <cap:senderName>NiMet, Nigeria</cap:senderName>
+    <cap:headline>HEAT STRESS OVER PARTS OF NIGERIA</cap:headline>
+    <cap:description>There are indications of heat Stress in several parts of Nigeria especially over Ábíá,Anambra, Akwa-Ibom,Benue,Kogi,Edo,Delta,Kano, Kaduna and Gombe.Other states where caution is to be exercised is Sokoto,Borno and Yobe states.</cap:description>
+    <cap:instruction>i. The public is advised to stay in well ventilated or air conditioned areas. 
+ii.Staying hydrated by drinking more water is encouraged.
+iii.limit Strenuous outdoor activities.</cap:instruction>
+    <cap:web>http://www.nimet.gov.ng</cap:web>
+    <cap:contact>nimetng@gmail.com</cap:contact>
+    <cap:area>
+      <cap:areaDesc>Some states in Nigeria will be affected.</cap:areaDesc>
+      <cap:polygon>8.8520,3.1431 8.2560,2.6744 6.3964,2.3898 6.2799,3.8630 4.1795,5.6543 3.8121,7.4623 5.8471,9.5550 6.5627,11.7313 8.1400,11.9824 9.2157,9.5382 9.8761,8.0650 9.4800,5.5706 8.8520,3.1431</cap:polygon>
+    </cap:area>
+  </cap:info>
+</cap:alert>

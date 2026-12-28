@@ -40,7 +40,7 @@ Passwords: 12 to 72 characters with an uppercase letter, a number and a symbol.
 | --- | --- | --- |
 | `GET /incidents` | Signed in | `page, limit (max 100), severity, category, status, search, sort (newest, oldest, severity), mine`. Rejected reports only appear with `status=rejected` or `mine=true` |
 | `GET /incidents/map` | Signed in | `days` (1 to 365). Pinned incidents only |
-| `GET /incidents/nearby` | Signed in | `category, lat, lng`. Likely duplicates: within 1.5 km and 12 hours |
+| `GET /incidents/nearby` | Signed in | `category, lat, lng`. Likely duplicates: within about 2.5 km and 12 hours |
 | `GET /incidents/{id}` | Signed in | Includes `evidence` |
 | `POST /incidents` | Verified | `category, title, description, location, severity, lat?, lng?, anonymous`. JSON, or multipart with that JSON in `report` and up to 6 JPEG or PNG files in `evidence` (50 MB in total) |
 | `PUT /incidents/{id}/vote` | Verified | `vote`: confirm, flag, or empty to withdraw. Not on your own report |
@@ -52,11 +52,46 @@ Passwords: 12 to 72 characters with an uppercase letter, a number and a symbol.
 Review moves: pending to verified or rejected; verified to resolved or rejected;
 rejected to pending; resolved to verified.
 
-`reportedBy` is `null` when a report is anonymous to the caller. Admins and the
-reporter always see it. Rejected reports are visible only to those two groups.
+`reportedBy` is `null` on an anonymous report to everyone but the reporter; admins
+ask through `/incidents/{id}/reporter`. Rejected reports are visible only to
+admins and the reporter.
+
+`lat` and `lng` are exact only for the reporter and admins. Everyone else gets a
+stand-in within about 1.5 km and `approximate: true`, and searches, alerts and the
+map use the same stand-in.
+
+After 90 days a report loses its photos, its exact position and the link to an
+anonymous reporter, and `detailsRemoved` is `true`. It can then be rejected or
+resolved, but not verified or voted on (`409 TOO_OLD`).
 
 `confidence` (5 to 95) comes from fixed rules, not AI: detail, a pin, photos,
 confirmations, flags and the reporter's record. See `backend/internal/score`.
+
+## Two-step sign-in and activity
+
+| Endpoint | Access | Notes |
+| --- | --- | --- |
+| `POST /me/two-step` | Signed in | `password`. Returns `{ key, link }` for an authenticator app |
+| `POST /me/two-step/enable` | Signed in | `code`. Returns `recoveryCodes` once and ends other sessions |
+| `POST /me/two-step/disable` | Signed in | `password, code` |
+| `POST /incidents/{id}/reporter` | Admin | Names an anonymous reporter. Every call is written to the activity log |
+| `GET /admin/audit` | Admin | The latest 100 actions |
+
+When two-step sign-in is on, `POST /auth/login` also needs `code`; without it the
+answer is 401 `TWO_STEP_REQUIRED`. In production an admin has no admin access until
+it is on (`adminPaused` in `/me`).
+
+## Official alerts
+
+| Endpoint | Access | Notes |
+| --- | --- | --- |
+| `GET /updates` | Signed in | `{ updates, sources }`. Warnings in force come first; `sources[].checkedAt` is the last successful read |
+| `GET /admin/updates` | Admin | Agency news waiting for a decision |
+| `POST /admin/updates` | Admin | `source, title, summary, instruction?, area?, severity, url, hours, everyone`. `url` must be https on `.gov.ng` or `.mil.ng`; `everyone` needs high or critical severity |
+| `POST /admin/updates/{id}` | Admin | `status`: published or dismissed |
+
+NiMet warnings and orange or red GDACS events in Nigeria are published automatically;
+NEMA, NSCDC and NAPTIP news waits for an admin. Sources are read every ten minutes.
 
 ## Insight and alerts
 
