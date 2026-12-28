@@ -1,33 +1,33 @@
-'use client';
+"use client";
 
-import { Button } from '@/components/ui/button';
-import Link from 'next/link';
-import { Shield, CheckCircle } from 'lucide-react';
+import { useQueryClient } from "@tanstack/react-query";
+import Link from "next/link";
+import { use, useState } from "react";
+import { Notice, SubmitButton } from "@/components/common";
+import { Button } from "@/components/ui/button";
+import { api } from "@/lib/api";
+import { useForm } from "@/lib/use-form";
 
-export default function VerifyEmailPage() {
+// Verifies on a button press: mail scanners open links, which would use it up.
+export default function VerifyEmailPage({ searchParams }: { searchParams: Promise<{ token?: string }> }) {
+  const { token } = use(searchParams);
+  const client = useQueryClient();
+  const [done, setDone] = useState(false);
+  const form = useForm(async () => {
+    await api("/auth/verify-email", { method: "POST", body: { token } });
+    await client.invalidateQueries({ queryKey: ["me"] });
+    setDone(true);
+  });
+  if (done) return (
+    <><h1 className="type-title mb-2">Your email is verified</h1><p className="mb-6 text-muted-foreground">You can now report, confirm and comment.</p>
+      <Button asChild size="lg" className="w-full"><Link href="/dashboard">Open ThreatIQ</Link></Button></>
+  );
   return (
-    <div className="min-h-screen bg-background flex items-center justify-center p-6">
-      <div className="max-w-md w-full">
-        <div className="text-center mb-8">
-          <Link href="/" className="inline-flex items-center gap-2 mb-8">
-            <Shield className="w-8 h-8 text-primary" />
-            <span className="text-xl font-bold text-foreground">ThreatIQ</span>
-          </Link>
-
-          <div className="w-16 h-16 rounded-lg bg-green-500/20 flex items-center justify-center mx-auto mb-6">
-            <CheckCircle className="w-8 h-8 text-green-400" />
-          </div>
-
-          <h1 className="text-3xl font-bold text-foreground mb-2">Email Verified</h1>
-          <p className="text-muted-foreground">Your email has been successfully verified. You can now access your dashboard.</p>
-        </div>
-
-        <Link href="/dashboard" className="w-full">
-          <Button className="w-full bg-primary hover:bg-primary/90 text-primary-foreground py-6">
-            Go to Dashboard
-          </Button>
-        </Link>
-      </div>
-    </div>
+    <form {...form.bind} className="space-y-5">
+      <h1 className="type-title">Verify your email</h1>
+      {form.message && <Notice tone="error">{form.message} Sign in to send another.</Notice>}
+      {token ? <SubmitButton pending={form.pending} className="w-full">Verify my email</SubmitButton> : <p className="text-muted-foreground">Open the link in the email we sent you.</p>}
+      <p><Link href="/login" className="font-semibold text-primary hover:underline">Go to sign in</Link></p>
+    </form>
   );
 }

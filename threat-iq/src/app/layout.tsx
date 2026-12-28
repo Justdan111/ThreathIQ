@@ -1,45 +1,24 @@
-import type { Metadata } from "next";
-import { Geist, Geist_Mono } from "next/font/google";
+import type { Metadata, Viewport } from "next";
+import { Providers } from "@/components/providers";
 import "./globals.css";
-import { SidebarProvider } from "@/components/sidebar-provider";
-import { ThemeProvider } from "@/components/theme-provider";
-
-const geistSans = Geist({
-  variable: "--font-geist-sans",
-  subsets: ["latin"],
-});
-
-const geistMono = Geist_Mono({
-  variable: "--font-geist-mono",
-  subsets: ["latin"],
-});
 
 export const metadata: Metadata = {
-  title: "ThreatIQ - Community-Driven Security Intelligence",
-  description: "ThreatIQ is a security-first platform that empowers users to report and respond to incidents with ease. With role-based access control, secure reporting, and a dark-mode UI designed for safety and clarity, ThreatIQ is trusted by leading security teams worldwide.",
+  title: { default: "ThreatIQ", template: "%s | ThreatIQ" },
+  description: "Report what you see, check what others have seen, and get alerts for the places you care about.",
 };
 
-export default function RootLayout({
-  children,
-}: Readonly<{
-  children: React.ReactNode;
-}>) {
+export const viewport: Viewport = {
+  viewportFit: "cover",
+  themeColor: [
+    { media: "(prefers-color-scheme: light)", color: "#f5f7f9" },
+    { media: "(prefers-color-scheme: dark)", color: "#0e131a" },
+  ],
+};
+
+export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
     <html lang="en" suppressHydrationWarning>
-      <body
-        className={`${geistSans.variable} ${geistMono.variable} antialiased`}
-      ><ThemeProvider
-            attribute="class"
-            defaultTheme="system"
-            enableSystem
-            disableTransitionOnChange
-          >
-          
-      <SidebarProvider>
-        {children}
-        </SidebarProvider>
-        </ThemeProvider>
-      </body>
+      <body><Providers>{children}</Providers></body>
     </html>
   );
 }
