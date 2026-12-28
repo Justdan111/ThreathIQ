@@ -39,6 +39,7 @@ export default function DashboardPage() {
             <div className="grid gap-6 lg:grid-cols-[3fr_2fr]">
               <section className="relative h-96 overflow-hidden rounded-2xl border lg:h-auto lg:min-h-130">
                 <LazyMap label="Map of incidents" className="absolute inset-0" points={points.data} onSelect={(id) => id && router.push(`/threat/${id}`)} />
+                <Link href="/map" className="glass press absolute left-3 top-3 rounded-lg border px-3 py-2 text-sm font-semibold">Open full map</Link>
               </section>
               <Panel title="Latest reports" action={<Link href="/threat" className="text-sm font-semibold text-primary hover:underline">See all</Link>}>
                 <div className="-mx-3 -mb-2">

@@ -1,7 +1,7 @@
 "use client";
 
 import { useQueryClient } from "@tanstack/react-query";
-import { LayoutDashboard, List, LogOut, Monitor, Moon, Plus, Sun } from "lucide-react";
+import { BarChart3, Bell, ClipboardCheck, LayoutDashboard, List, LogOut, Map as MapIcon, Monitor, Moon, Plus, Settings, Sun, Users } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useTheme } from "next-themes";
@@ -11,13 +11,16 @@ import { Button } from "@/components/ui/button";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import { api, ApiError, type User } from "@/lib/api";
 import { initials } from "@/lib/labels";
-import { useAction, useLiveUpdates, useMe } from "@/lib/queries";
+import { useAction, useLiveUpdates, useMe, useNotices } from "@/lib/queries";
 import { cn } from "@/lib/utils";
 import { Logo, QueryState } from "./common";
 
 const NAV = [
   { href: "/dashboard", label: "Overview", icon: LayoutDashboard },
+  { href: "/map", label: "Map", icon: MapIcon },
   { href: "/threat", label: "Incidents", icon: List },
+  { href: "/community", label: "Community", icon: Users },
+  { href: "/analytics", label: "Trends", icon: BarChart3 },
 ];
 
 function useSignOut() {
@@ -46,6 +49,10 @@ function AccountMenu({ user }: { user: User }) {
       <DropdownMenuContent align="end" className="w-60 rounded-xl">
         <DropdownMenuLabel><span className="block truncate">{user.name}</span><span className="block font-normal text-muted-foreground">{user.role === "admin" ? "Admin" : user.organization}</span></DropdownMenuLabel>
         <DropdownMenuSeparator />
+        <DropdownMenuItem asChild><Link href="/community"><Users />Community</Link></DropdownMenuItem>
+        <DropdownMenuItem asChild><Link href="/analytics"><BarChart3 />Trends</Link></DropdownMenuItem>
+        <DropdownMenuItem asChild><Link href="/settings"><Settings />Settings</Link></DropdownMenuItem>
+        <DropdownMenuSeparator />
         <DropdownMenuItem onClick={() => setTheme("light")}><Sun />Light</DropdownMenuItem>
         <DropdownMenuItem onClick={() => setTheme("dark")}><Moon />Dark</DropdownMenuItem>
         <DropdownMenuItem onClick={() => setTheme("system")}><Monitor />Match device</DropdownMenuItem>
@@ -68,9 +75,12 @@ export function AppShell({ children }: { children: React.ReactNode }) {
 
 function Shell({ user, path, children }: { user: User; path: string; children: React.ReactNode }) {
   useLiveUpdates();
+  const unread = useNotices().data?.unread ?? 0;
   const resend = useAction(() => api("/me/verification", { method: "POST" }), [], "Verification email sent");
+  const admin = user.role === "admin";
+  const items = admin ? [...NAV, { href: "/admin", label: "Review", icon: ClipboardCheck }] : NAV;
   const active = (href: string) => (href === "/threat" ? path.startsWith("/threat") && path !== "/threat/report" : path === href);
-  const tabs = [NAV[0], null, NAV[1]];
+  const tabs = [NAV[0], NAV[1], null, NAV[2], admin ? items[5] : NAV[3]];
   return (
     <div className="min-h-dvh md:pl-60">
       <a href="#main" className="sr-only z-50 rounded-lg bg-primary px-4 py-2 text-primary-foreground focus:not-sr-only focus:fixed focus:left-4 focus:top-4">Skip to content</a>
@@ -78,7 +88,7 @@ function Shell({ user, path, children }: { user: User; path: string; children: R
         <div className="px-2 py-2"><Logo href="/dashboard" /></div>
         <Button asChild className="my-4"><Link href="/threat/report"><Plus />Report incident</Link></Button>
         <nav aria-label="Main" className="space-y-1">
-          {NAV.map((i) => (
+          {items.map((i) => (
             <Link key={i.href} href={i.href} aria-current={active(i.href) ? "page" : undefined} className={cn("press flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium", active(i.href) ? "bg-primary/10 font-semibold text-primary" : "hover:bg-muted")}>
               <i.icon className="size-4.5" aria-hidden />{i.label}
             </Link>
@@ -89,6 +99,12 @@ function Shell({ user, path, children }: { user: User; path: string; children: R
       <header className="glass sticky top-0 z-20 flex h-16 items-center justify-between gap-2 px-4 md:justify-end md:px-8">
         <div className="md:hidden"><Logo href="/dashboard" /></div>
         <div className="flex items-center gap-1.5">
+          <Button asChild variant="ghost" size="icon" className="relative rounded-full">
+            <Link href="/notifications" aria-label={unread ? `Notifications, ${unread} unread` : "Notifications"}>
+              <Bell className="size-5" />
+              {unread > 0 && <span className="absolute -right-0.5 -top-0.5 grid h-5 min-w-5 place-items-center rounded-full bg-destructive px-1 text-xs font-bold text-white dark:text-background">{unread > 9 ? "9+" : unread}</span>}
+            </Link>
+          </Button>
           <AccountMenu user={user} />
         </div>
       </header>
@@ -103,7 +119,7 @@ function Shell({ user, path, children }: { user: User; path: string; children: R
         {children}
       </main>
 
-      <nav aria-label="Main" className="glass fixed inset-x-0 bottom-0 z-30 grid grid-cols-3 items-center border-t px-2 pb-[env(safe-area-inset-bottom)] md:hidden">
+      <nav aria-label="Main" className="glass fixed inset-x-0 bottom-0 z-30 grid grid-cols-5 items-center border-t px-2 pb-[env(safe-area-inset-bottom)] md:hidden">
         {tabs.map((i) => i ? (
           <Link key={i.href} href={i.href} aria-current={active(i.href) ? "page" : undefined} className={cn("press flex flex-col items-center gap-0.5 py-2.5 text-xs font-medium", active(i.href) ? "text-primary" : "text-muted-foreground")}>
             <i.icon className="size-5.5" aria-hidden />{i.label}
