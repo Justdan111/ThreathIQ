@@ -1,7 +1,7 @@
 import { NextResponse, type NextRequest } from "next/server";
 
 const TILES = "https://tiles.openfreemap.org";
-const PRIVATE = /^\/(dashboard|threat|map|community|notifications|analytics|admin|settings)(\/|$)/;
+const PRIVATE = /^\/(dashboard|alerts|threat|map|community|notifications|analytics|admin|settings)(\/|$)/;
 
 // Only scripts carrying this response's nonce may run, so text that slips
 // through as markup still can't execute.

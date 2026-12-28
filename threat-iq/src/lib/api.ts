@@ -26,7 +26,7 @@ export type MapPoint = Pick<Incident, "id" | "title" | "location" | "category" |
 export type Comment = { id: string; body: string; createdAt: string; mine: boolean; author: Person };
 export type Metric = { value: number; change: number | null };
 export type Stats = { activeIncidents: Metric; highRiskAreas: Metric; totalIncidents: Metric; communityReports: Metric; recentIncidents: Incident[] };
-export type Notice = { id: string; kind: "area" | "review" | "moderation" | "comment"; title: string; body: string; incidentId: string | null; readAt: string | null; createdAt: string };
+export type Notice = { id: string; kind: "area" | "review" | "moderation" | "comment" | "official"; title: string; body: string; incidentId: string | null; updateId: string | null; readAt: string | null; createdAt: string };
 export type AlertArea = { id: string; label: string; lat: number; lng: number; radiusKm: number; minSeverity: Severity };
 export type Analytics = {
   daily: ({ date: string } & Record<Severity, number>)[];
@@ -37,6 +37,11 @@ export type Analytics = {
 };
 export type Contributor = { id: string; name: string; role: Role; organization: string; verifiedReports: number; confirmations: number };
 
+export type OfficialUpdate = {
+  id: string; source: string; title: string; summary: string; instruction: string; area: string;
+  severity: Severity; url: string; publishedAt: string; expiresAt: string | null;
+};
+export type Agency = { key: string; name: string; automatic: boolean; checkedAt: string | null };
 export type AuditEntry = { id: number; actor: string; action: string; targetId: string; target: string; createdAt: string };
 
 export class ApiError extends Error {

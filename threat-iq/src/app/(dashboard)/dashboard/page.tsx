@@ -4,8 +4,11 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { IncidentRow, PageHeader, Panel, QueryState } from "@/components/common";
 import { LazyMap } from "@/components/map-lazy";
+import { inForce } from "@/components/official-alert";
+import { SeverityMark } from "@/components/severity";
 import type { Metric } from "@/lib/api";
-import { useMapPoints, useMe, useStats } from "@/lib/queries";
+import { fullDate, plural } from "@/lib/labels";
+import { useMapPoints, useMe, useOfficial, useStats } from "@/lib/queries";
 
 function Figure({ label, note, metric }: { label: string; note: string; metric: Metric }) {
   const c = metric.change === null ? null : Math.round(metric.change);
@@ -22,11 +25,19 @@ export default function DashboardPage() {
   const router = useRouter();
   const me = useMe().data;
   const stats = useStats();
+  const official = useOfficial();
+  const active = (official.data?.updates ?? []).filter((u) => inForce(u, official.dataUpdatedAt));
   const points = useMapPoints("30");
   const s = stats.data;
   return (
     <>
       <PageHeader title={me ? `Hello, ${me.name.split(" ")[0]}` : "Overview"}>What people have reported over the last 30 days.</PageHeader>
+      {active.length > 0 && (
+        <Link href="/alerts" className="press mb-6 flex items-start gap-3 rounded-2xl border bg-card p-4">
+          <SeverityMark severity={active[0].severity} className="mt-0.5 size-5" />
+          <span className="min-w-0"><span className="block font-semibold">{active[0].title}</span><span className="text-sm text-muted-foreground">{active.length > 1 ? `And ${plural(active.length - 1, "other official alert")} in force` : `Official alert, in force until ${fullDate(active[0].expiresAt!)}`}</span></span>
+        </Link>
+      )}
       <QueryState query={stats} rows={6}>
         {s && (
           <div className="space-y-6">

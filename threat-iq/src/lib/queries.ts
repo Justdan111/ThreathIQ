@@ -3,7 +3,7 @@
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect } from "react";
 import { toast } from "sonner";
-import { api, type AlertArea, type Analytics, type AuditEntry, type Comment, type Contributor, type Incident, type IncidentPage, type MapPoint, type Notice, type Stats, type User, type Vote } from "./api";
+import { api, type AlertArea, type Analytics, type AuditEntry, type Comment, type Contributor, type Incident, type IncidentPage, type MapPoint, type Agency, type Notice, type OfficialUpdate, type Stats, type User, type Vote } from "./api";
 
 export const useMe = () => useQuery({ queryKey: ["me"], queryFn: () => api<User>("/me"), staleTime: 60_000 });
 export const useStats = () => useQuery({ queryKey: ["incidents", "stats"], queryFn: () => api<Stats>("/dashboard/stats") });
@@ -19,6 +19,7 @@ export const useComments = (id: string) => useQuery({ queryKey: ["comments", id]
 export const useNotices = () => useQuery({ queryKey: ["notices"], queryFn: () => api<{ notifications: Notice[]; unread: number }>("/notifications") });
 export const useAreas = () => useQuery({ queryKey: ["areas"], queryFn: () => api<AlertArea[]>("/alert-areas") });
 
+export const useOfficial = (toReview = false) => useQuery({ queryKey: ["official", toReview], queryFn: () => api<{ updates: OfficialUpdate[]; sources: Agency[] }>(toReview ? "/admin/updates" : "/updates"), refetchInterval: 5 * 60_000 });
 export const useAudit = () => useQuery({ queryKey: ["audit"], queryFn: () => api<AuditEntry[]>("/admin/audit") });
 
 /** A change to the server: refreshes the named queries and reports failures. */
@@ -53,6 +54,7 @@ export function useLiveUpdates() {
       const event = JSON.parse(m.data) as { kind: string; id?: string };
       if (event.kind === "incident" || event.kind === "comment") void client.invalidateQueries({ queryKey: ["incidents"] });
       if (event.kind === "comment") void client.invalidateQueries({ queryKey: ["comments", event.id] });
+      if (event.kind === "official") void client.invalidateQueries({ queryKey: ["official"] });
       if (event.kind === "notification") {
         void client.invalidateQueries({ queryKey: ["notices"] });
         void client.invalidateQueries({ queryKey: ["me"] });

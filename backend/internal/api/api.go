@@ -96,6 +96,7 @@ func (a *API) Handler() (http.Handler, error) {
 			r.Get("/analytics", a.analytics)
 			r.Get("/community/contributors", a.contributors)
 
+			r.Get("/updates", a.updates)
 			r.Get("/notifications", a.notifications)
 			r.Post("/notifications/read", a.markRead)
 			r.Get("/alert-areas", a.listAreas)
@@ -114,6 +115,9 @@ func (a *API) Handler() (http.Handler, error) {
 				r.Post("/incidents/{id}/review", a.review)
 				r.Post("/incidents/{id}/reporter", a.reporter)
 				r.Get("/admin/audit", a.auditLog)
+				r.Get("/admin/updates", a.updatesToReview)
+				r.Post("/admin/updates", a.postUpdate)
+				r.Post("/admin/updates/{id}", a.decideUpdate)
 			})
 		})
 	})
@@ -163,6 +167,8 @@ func failErr(w http.ResponseWriter, r *http.Request, err error) {
 		fail(w, http.StatusConflict, "INVALID_STATE", "The report's status has changed, so this no longer applies.")
 	case errors.Is(err, store.ErrTwoStepOn):
 		fail(w, http.StatusConflict, "INVALID_STATE", "Two-step sign-in is already on.")
+	case errors.Is(err, store.ErrDuplicate):
+		fail(w, http.StatusConflict, "DUPLICATE", "That page has already been posted.")
 	case errors.Is(err, store.ErrLastAdmin):
 		fail(w, http.StatusConflict, "LAST_ADMIN", "Make someone else an admin first.")
 	case errors.Is(err, store.ErrLimit):

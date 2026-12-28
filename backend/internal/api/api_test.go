@@ -95,7 +95,7 @@ func setupWith(t *testing.T, production bool) *env {
 	if err := db.Migrate(ctx, pool); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := pool.Exec(ctx, `TRUNCATE users, incidents, audit_log CASCADE`); err != nil {
+	if _, err := pool.Exec(ctx, `TRUNCATE users, incidents, audit_log, official_updates, feed_checks CASCADE`); err != nil {
 		t.Fatal(err)
 	}
 	e := &env{t: t, pool: pool, mail: &outbox{last: map[string]string{}}, cfg: config.Config{

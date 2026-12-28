@@ -13,6 +13,7 @@ type Notification struct {
 	Title      string     `json:"title"`
 	Body       string     `json:"body"`
 	IncidentID *string    `json:"incidentId"`
+	UpdateID   *string    `json:"updateId"`
 	ReadAt     *time.Time `json:"readAt"`
 	CreatedAt  time.Time  `json:"createdAt"`
 }
@@ -32,7 +33,7 @@ func (s *Store) Notifications(ctx context.Context, userID string) ([]Notificatio
 	if err := s.pool.QueryRow(ctx, `SELECT count(*) FROM notifications WHERE user_id=$1 AND read_at IS NULL`, userID).Scan(&unread); err != nil {
 		return nil, 0, err
 	}
-	rows, err := s.pool.Query(ctx, `SELECT id, kind, title, body, incident_id, read_at, created_at FROM notifications
+	rows, err := s.pool.Query(ctx, `SELECT id, kind, title, body, incident_id, update_id, read_at, created_at FROM notifications
 		WHERE user_id=$1 ORDER BY created_at DESC, id LIMIT 100`, userID)
 	if err != nil {
 		return nil, 0, err

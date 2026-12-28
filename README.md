@@ -13,6 +13,7 @@ ThreatIQ creates a central, trusted channel for reporting and verifying incident
 - Real-time incident reporting and alerts (location-aware)
 - Credibility scoring and duplicate detection
 - Feedback from neighbours and review by admins
+- Official weather, disaster and agency alerts
 - Interactive maps, timelines, and analytics
 - Role-based access and secure reporting
 

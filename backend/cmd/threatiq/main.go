@@ -16,6 +16,7 @@ import (
 	"github.com/Justdan111/ThreathIQ/backend/internal/api"
 	"github.com/Justdan111/ThreathIQ/backend/internal/config"
 	"github.com/Justdan111/ThreathIQ/backend/internal/db"
+	"github.com/Justdan111/ThreathIQ/backend/internal/feeds"
 	"github.com/Justdan111/ThreathIQ/backend/internal/live"
 	"github.com/Justdan111/ThreathIQ/backend/internal/mail"
 	"github.com/Justdan111/ThreathIQ/backend/internal/store"
@@ -100,9 +101,13 @@ func run() error {
 	if cfg.SMTPAddr != "" {
 		sender = mail.SMTP{Addr: cfg.SMTPAddr, User: cfg.SMTPUser, Pass: cfg.SMTPPass, From: cfg.MailFrom}
 	}
-	handler, err := api.New(cfg, st, sender, live.NewHub()).Handler()
+	hub := live.NewHub()
+	handler, err := api.New(cfg, st, sender, hub).Handler()
 	if err != nil {
 		return err
+	}
+	if cfg.Feeds {
+		go feeds.Run(ctx, st, hub)
 	}
 	srv := &http.Server{
 		Addr: cfg.Addr, Handler: handler,

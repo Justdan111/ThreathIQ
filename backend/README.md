@@ -38,6 +38,7 @@ on every run, so its name must end in `_test`.
 | `cmd/threatiq` | Server start-up, `seed`, `promote` |
 | `internal/api` | Routes, input checks, sessions, uploads |
 | `internal/store` | All SQL, including who may see what |
+| `internal/feeds` | Official alerts: weather, disasters, agency news |
 | `internal/score` | Confidence rules |
 | `internal/live` | Live event fan-out |
 | `internal/db` | Connection and migrations |

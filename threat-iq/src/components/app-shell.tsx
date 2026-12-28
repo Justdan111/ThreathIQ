@@ -1,7 +1,7 @@
 "use client";
 
 import { useQueryClient } from "@tanstack/react-query";
-import { BarChart3, Bell, ClipboardCheck, LayoutDashboard, List, LogOut, Map as MapIcon, Monitor, Moon, Plus, Settings, Sun, Users } from "lucide-react";
+import { BarChart3, Bell, ClipboardCheck, LayoutDashboard, List, LogOut, Map as MapIcon, Megaphone, Monitor, Moon, Plus, Settings, Sun, Users } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useTheme } from "next-themes";
@@ -19,6 +19,7 @@ const NAV = [
   { href: "/dashboard", label: "Overview", icon: LayoutDashboard },
   { href: "/map", label: "Map", icon: MapIcon },
   { href: "/threat", label: "Incidents", icon: List },
+  { href: "/alerts", label: "Official alerts", icon: Megaphone },
   { href: "/community", label: "Community", icon: Users },
   { href: "/analytics", label: "Trends", icon: BarChart3 },
 ];
@@ -49,6 +50,7 @@ function AccountMenu({ user }: { user: User }) {
       <DropdownMenuContent align="end" className="w-60 rounded-xl">
         <DropdownMenuLabel><span className="block truncate">{user.name}</span><span className="block font-normal text-muted-foreground">{user.role === "admin" ? "Admin" : user.organization}</span></DropdownMenuLabel>
         <DropdownMenuSeparator />
+        <DropdownMenuItem asChild><Link href="/alerts"><Megaphone />Official alerts</Link></DropdownMenuItem>
         <DropdownMenuItem asChild><Link href="/community"><Users />Community</Link></DropdownMenuItem>
         <DropdownMenuItem asChild><Link href="/analytics"><BarChart3 />Trends</Link></DropdownMenuItem>
         <DropdownMenuItem asChild><Link href="/settings"><Settings />Settings</Link></DropdownMenuItem>
@@ -80,7 +82,7 @@ function Shell({ user, path, children }: { user: User; path: string; children: R
   const admin = isAdmin(user);
   const items = admin ? [...NAV, { href: "/admin", label: "Review", icon: ClipboardCheck }] : NAV;
   const active = (href: string) => (href === "/threat" ? path.startsWith("/threat") && path !== "/threat/report" : path === href);
-  const tabs = [NAV[0], NAV[1], null, NAV[2], admin ? items[5] : NAV[3]];
+  const tabs = [NAV[0], NAV[1], null, NAV[2], admin ? items[6] : NAV[4]];
   return (
     <div className="min-h-dvh md:pl-60">
       <a href="#main" className="sr-only z-50 rounded-lg bg-primary px-4 py-2 text-primary-foreground focus:not-sr-only focus:fixed focus:left-4 focus:top-4">Skip to content</a>
