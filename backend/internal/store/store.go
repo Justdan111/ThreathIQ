@@ -18,6 +18,7 @@ var (
 	ErrEmailExists = errors.New("email already registered")
 	ErrOwnReport   = errors.New("not allowed on your own report")
 	ErrState       = errors.New("not allowed in the current state")
+	ErrTwoStepOn   = errors.New("two-step sign-in is already on")
 	ErrLastAdmin   = errors.New("the last admin cannot be removed")
 	ErrLimit       = errors.New("limit reached")
 )

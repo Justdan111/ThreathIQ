@@ -50,7 +50,10 @@ system does not meet, or exposing who reported a crime.
       feed, detail, report, landing page
 - [x] **4. Web expansion:** map, notifications, community feedback,
       analytics, admin review, settings
-- [ ] **5. Later, needs decisions or accounts:** production email, object storage,
+- [x] **5. Security:** two-step sign-in (required for admins in production), sealed
+      reporter names, activity log, strict content policy, checks on every PR
+- [ ] **6. Official alerts:** weather and disaster warnings, agency news
+- [ ] **7. Later, needs decisions or accounts:** production email, object storage,
       deployment, LLM-assisted triage, SMS/USSD/WhatsApp intake, push alerts
 
 ## Design rules (from the apple-design skill)

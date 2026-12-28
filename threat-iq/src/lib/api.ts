@@ -7,7 +7,11 @@ export type Vote = "confirm" | "flag" | "";
 export type User = {
   id: string; name: string; email: string; organization: string; phone: string;
   role: Role; emailVerified: boolean; createdAt: string;
+  twoStep: boolean;
+  /** An admin whose admin tools are off until two-step sign-in is on. */
+  adminPaused: boolean;
 };
+export const isAdmin = (u?: User) => u?.role === "admin" && !u.adminPaused;
 export type Person = { id: string; name: string; role: Role };
 export type Incident = {
   id: string; category: Category; title: string; description: string; location: string;
@@ -32,6 +36,8 @@ export type Analytics = {
   medianReviewHours: number | null;
 };
 export type Contributor = { id: string; name: string; role: Role; organization: string; verifiedReports: number; confirmations: number };
+
+export type AuditEntry = { id: number; actor: string; action: string; targetId: string; target: string; createdAt: string };
 
 export class ApiError extends Error {
   constructor(message: string, public status: number, public code = "", public fields: Record<string, string> = {}) {

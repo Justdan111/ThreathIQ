@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { toast } from "sonner";
 import { Field, NativeSelect, Notice, PageHeader, Panel, PasswordInput, QueryState, SubmitButton } from "@/components/common";
+import { TwoStep } from "@/components/two-step";
 import { LocationPicker } from "@/components/location-picker";
 import type { Point } from "@/components/map-view";
 import { Button } from "@/components/ui/button";
@@ -21,7 +22,7 @@ export default function SettingsPage() {
   return (
     <div className="mx-auto max-w-2xl space-y-6">
       <PageHeader title="Settings" />
-      <Profile me={me} /><Areas /><Password /><DeleteAccount />
+      <Profile me={me} /><Areas /><Password /><TwoStep me={me} /><DeleteAccount />
     </div>
   );
 }

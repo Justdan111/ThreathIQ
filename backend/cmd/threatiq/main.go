@@ -26,7 +26,8 @@ const usage = `Usage: threatiq [command]
   serve            apply migrations and run the API (default)
   migrate          apply migrations and exit
   seed             add demo accounts and incidents (development only)
-  promote <email>  make an existing user an admin`
+  promote <email>  make an existing user an admin
+  reset-2fa <email>  turn off two-step sign-in for someone who lost their phone`
 
 func main() {
 	if err := run(); err != nil {
@@ -43,7 +44,7 @@ func run() error {
 		cmd = os.Args[1]
 	}
 	switch cmd {
-	case "serve", "migrate", "seed", "promote":
+	case "serve", "migrate", "seed", "promote", "reset-2fa":
 	default:
 		fmt.Println(usage)
 		return nil
@@ -79,6 +80,19 @@ func run() error {
 			return fmt.Errorf("promote %s (needs an account with a verified email): %w", os.Args[2], err)
 		}
 		fmt.Println(os.Args[2], "is now an admin")
+		return nil
+	case "reset-2fa":
+		if len(os.Args) != 3 {
+			return errors.New("usage: threatiq reset-2fa <email>")
+		}
+		u, err := st.UserByEmail(ctx, os.Args[2])
+		if err == nil {
+			err = st.DisableTwoStep(ctx, "", u.ID)
+		}
+		if err != nil {
+			return fmt.Errorf("reset-2fa %s: %w", os.Args[2], err)
+		}
+		fmt.Println("Two-step sign-in is off for", os.Args[2])
 		return nil
 	}
 

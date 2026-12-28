@@ -13,6 +13,10 @@ go run ./cmd/threatiq              # applies migrations, listens on :8081
 `seed` prints the demo sign-ins. Without SMTP settings, verification and reset
 links are printed in the log. Settings are listed in `.env.example`.
 
+In production, admins must turn on two-step sign-in (Settings) before their admin
+tools work. If someone loses their phone and recovery codes, or `JWT_SECRET`
+changes, run `go run ./cmd/threatiq reset-2fa you@example.com`.
+
 To make the first real admin, register, open the link in
 the verification email, then run
 `go run ./cmd/threatiq promote you@example.com`.

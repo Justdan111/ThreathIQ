@@ -37,3 +37,14 @@ func (a *API) review(w http.ResponseWriter, r *http.Request) {
 	a.hub.SendTo(told, live.Event{Kind: "notification"})
 	a.getIncident(w, r)
 }
+
+// reporter is a POST because looking has an effect: it is written to the log.
+func (a *API) reporter(w http.ResponseWriter, r *http.Request) {
+	p, err := a.store.Reporter(r.Context(), viewer(r), chi.URLParam(r, "id"))
+	respond(w, r, p, err)
+}
+
+func (a *API) auditLog(w http.ResponseWriter, r *http.Request) {
+	list, err := a.store.AuditLog(r.Context())
+	respond(w, r, list, err)
+}

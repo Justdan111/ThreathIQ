@@ -7,13 +7,14 @@ import { IncidentRow, NativeSelect, PageHeader, QueryState } from "@/components/
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { CATEGORIES, categoryLabel, plural, SEVERITIES, severityLabel } from "@/lib/labels";
+import { isAdmin } from "@/lib/api";
 import { useIncidents, useMe } from "@/lib/queries";
 
 const START = { search: "", severity: "", category: "", status: "", sort: "newest", mine: "" };
 
 export default function IncidentsPage() {
   const [filter, setFilter] = useState(START);
-  const role = useMe().data?.role;
+  const admin = isAdmin(useMe().data);
   const [page, setPage] = useState(1);
   const search = useDeferredValue(filter.search);
   const query = useIncidents({ ...filter, search, page: String(page), limit: "20" });
@@ -33,7 +34,7 @@ export default function IncidentsPage() {
         <NativeSelect aria-label="Severity" value={filter.severity} onChange={(e) => set({ severity: e.target.value })}><option value="">Any severity</option>{SEVERITIES.map((s) => <option key={s} value={s}>{severityLabel[s]}</option>)}</NativeSelect>
         <NativeSelect aria-label="Type" value={filter.category} onChange={(e) => set({ category: e.target.value })}><option value="">Any type</option>{CATEGORIES.map((c) => <option key={c} value={c}>{categoryLabel[c]}</option>)}</NativeSelect>
         <NativeSelect aria-label="Status" value={filter.mine ? "mine" : filter.status} onChange={(e) => set(e.target.value === "mine" ? { mine: "true", status: "" } : { mine: "", status: e.target.value })}>
-          <option value="">Any status</option><option value="pending">Unverified</option><option value="verified">Verified</option><option value="resolved">Resolved</option>{role === "admin" && <option value="rejected">Rejected</option>}<option value="mine">My reports</option>
+          <option value="">Any status</option><option value="pending">Unverified</option><option value="verified">Verified</option><option value="resolved">Resolved</option>{admin && <option value="rejected">Rejected</option>}<option value="mine">My reports</option>
         </NativeSelect>
         <NativeSelect aria-label="Sort by" value={filter.sort} onChange={(e) => set({ sort: e.target.value })}><option value="newest">Newest first</option><option value="severity">Most severe first</option><option value="oldest">Oldest first</option></NativeSelect>
       </div>
